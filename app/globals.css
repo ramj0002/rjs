@@ -468,37 +468,32 @@ input[type="range"] { min-height: 28px; cursor: pointer; }
 .site-foot-top nav .foot-next:hover { color: var(--ci); }
 @media (max-width: 760px) { .site-foot-top nav .foot-next { max-width: none; text-align: left; } }
 
-/* ---------- dot sculpture: one cloud of dots, five disciplines ---------- */
-.sculpt { position: relative; height: 620vh; }
-.sculpt-stage {
-  position: sticky; top: 0; height: 100svh; overflow: hidden;
-  display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: center;
-  padding: 72px max(4vw, 20px) 32px;
+/* ---------- face layers: one profile, five colour prints ---------- */
+.facelayers { position: relative; min-height: 100svh; display: flex; flex-direction: column; justify-content: center; padding: 40px max(4vw, 20px); }
+.fl-canvas { width: 100%; height: min(66svh, 680px); display: block; touch-action: pan-y; }
+.fl-keys { list-style: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0 12px; margin-top: 8px; }
+.fl-keys li { border-top: 2px solid var(--lc); opacity: 0; transform: translateY(14px); transition: opacity .5s, transform .5s; }
+.facelayers.split .fl-keys li { opacity: 1; transform: none; }
+.facelayers.split .fl-keys li:nth-child(2) { transition-delay: .06s; }
+.facelayers.split .fl-keys li:nth-child(3) { transition-delay: .12s; }
+.facelayers.split .fl-keys li:nth-child(4) { transition-delay: .18s; }
+.facelayers.split .fl-keys li:nth-child(5) { transition-delay: .24s; }
+.fl-keys button {
+  width: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center;
+  background: none; border: 0; padding: 14px 4px; cursor: pointer; color: var(--lc); font: inherit; transition: transform .3s;
 }
-.sculpt-kicker { position: absolute; top: 76px; left: max(4vw, 20px); color: var(--ink); font-size: 1.3rem; z-index: 1; }
-.sculpt-kicker span { display: block; font-size: .95rem; opacity: .7; margin-top: 4px; }
-.sculpt-canvas { width: 100%; height: min(80svh, 820px); margin-top: 40px; display: block; cursor: grab; touch-action: pan-y; }
-.sculpt-canvas:active { cursor: grabbing; }
-.sculpt-side { padding-left: 2vw; }
-.sculpt-num { font-size: 1rem; color: var(--ink); letter-spacing: .08em; }
-.sculpt-name { font-size: clamp(3rem, 7vw, 7rem); line-height: .95; color: var(--sc); margin: 10px 0 18px; transition: color .5s; }
-.sculpt-line { font-size: clamp(1.15rem, 1.6vw, 1.5rem); line-height: 1.45; color: var(--ink); max-width: 26ch; }
-.sculpt-cta {
-  margin-top: 26px; font: inherit; font-size: 1.15rem; color: var(--sc); background: none; cursor: pointer;
-  border: 2px solid var(--sc); border-radius: 999px; padding: 10px 22px; transition: background .25s, color .25s;
-}
-.sculpt-cta:hover, .sculpt-cta:focus-visible { background: var(--sc); color: #fff; }
-.sculpt-steps { position: absolute; right: max(4vw, 20px); top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 14px; }
-.sculpt-steps button { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--dc); background: transparent; cursor: pointer; padding: 0; transition: transform .25s, background .25s; }
-.sculpt-steps button[aria-current="true"] { background: var(--dc); transform: scale(1.3); }
+.fl-keys .display { font-size: clamp(1.3rem, 2.4vw, 2.6rem); line-height: 1; }
+.fl-keys .fl-n { font-size: 1rem; color: var(--ink); font-variant-numeric: tabular-nums; }
+.fl-keys .fl-n::after { content: " projects"; }
+.fl-dot { display: none; }
+.fl-keys button:hover, .fl-keys button:focus-visible, .fl-keys button.on { transform: translateY(-6px); }
 @media (max-width: 760px) {
-  .sculpt { height: 540vh; }
-  .sculpt-stage { grid-template-columns: 1fr; grid-template-rows: auto 1fr auto; align-items: start; padding-top: 64px; }
-  .sculpt-kicker { position: static; font-size: 1.05rem; }
-  .sculpt-kicker span { font-size: .85rem; }
-  .sculpt-canvas { height: 46svh; }
-  .sculpt-side { padding: 0 0 12px; }
-  .sculpt-name { font-size: 2.8rem; margin: 4px 0 8px; }
-  .sculpt-cta { margin-top: 14px; }
-  .sculpt-steps { top: auto; bottom: 24px; transform: none; flex-direction: row; }
+  .facelayers { min-height: 0; padding-top: 24px; }
+  .fl-canvas { height: 34svh; }
+  .fl-keys { gap: 0 4px; }
+  .fl-keys .display { font-size: .95rem; }
+  .fl-keys .fl-n { font-size: .8rem; }
+  .fl-keys .fl-n::after { content: ""; }
+  .fl-keys li { opacity: 1; transform: none; }
 }
+@media (prefers-reduced-motion: reduce) { .fl-keys li { opacity: 1; transform: none; } }

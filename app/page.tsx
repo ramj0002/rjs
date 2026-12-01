@@ -3,7 +3,7 @@ import SiteFooter from "@/components/SiteFooter";
 import HalftoneHero from "@/components/HalftoneHero";
 import { ShaderBackground } from "@/components/ui/j-shader";
 import WorkGrid from "@/components/WorkGrid";
-import DotSculpture from "@/components/DotSculpture";
+import FaceLayers from "@/components/FaceLayers";
 import { site } from "@/content/site";
 
 export default function Home() {
@@ -14,7 +14,7 @@ export default function Home() {
         <HalftoneHero />
       </section>
 
-      <DotSculpture />
+      <FaceLayers />
       <WorkGrid />
       <SiteFooter onSilk />
     </main>
