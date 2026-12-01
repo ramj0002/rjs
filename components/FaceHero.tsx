@@ -40,16 +40,19 @@ function wordShape(cat: string, hw: number): Shape {
   g.font = `${fs}px Anton, Impact, sans-serif`;
   lines.forEach((l, i) => g.fillText(l, W / 2, H / 2 + (i - (lines.length - 1) / 2) * fs * 1.0));
   const d = g.getImageData(0, 0, W, H).data;
-  let area = 0; for (let i = 3; i < d.length; i += 16) if (d[i] > 128) area += 4;
-  const step = Math.max(2, Math.sqrt(area / N));
-  const pts: [number, number][] = [];
-  for (let y = 0; y < H; y += step) for (let x = (Math.round(y / step) % 2) * step / 2; x < W; x += step)
-    if (d[(Math.floor(y) * W + Math.floor(x)) * 4 + 3] > 128) pts.push([x, y]);
-  while (pts.length > N) pts.splice(Math.floor(Math.random() * pts.length), 1);
-  while (pts.length < N) { const p = pts[Math.floor(Math.random() * pts.length)]; pts.push([p[0] + (Math.random() - 0.5) * step * 0.5, p[1] + (Math.random() - 0.5) * step * 0.5]); }
+  const grid = (step: number) => {
+    const out: [number, number][] = [];
+    for (let y = step / 2; y < H; y += step) for (let x = step / 2; x < W; x += step)
+      if (d[(Math.floor(y) * W + Math.floor(x)) * 4 + 3] > 128) out.push([x, y]);
+    return out;
+  };
+  let lo = 2, hi = 60;
+  for (let k = 0; k < 18; k++) { const m = (lo + hi) / 2; if (grid(m).length > N) lo = m; else hi = m; }
+  const pts = grid(hi);
+  for (let k = 0; pts.length < N; k++) pts.push(pts[k % pts.length]);
   pts.sort((a, b) => a[0] - b[0] + (a[1] - b[1]) * 0.3 * (W / H));
   const k = (2 * hw) / W, sh = { x: new Float32Array(N), y: new Float32Array(N), z: new Float32Array(N), s: new Float32Array(N) };
-  pts.forEach(([x, y], i) => { sh.x[i] = (x - W / 2) * k; sh.y[i] = -(y - H / 2) * k; sh.z[i] = Math.random() * 0.12; sh.s[i] = 0.8 + Math.random() * 0.15; });
+  pts.forEach(([x, y], i) => { sh.x[i] = (x - W / 2) * k; sh.y[i] = -(y - H / 2) * k; sh.z[i] = 0; sh.s[i] = 0.78; });
   return sh;
 }
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
@@ -94,7 +97,9 @@ export default function FaceHero() {
       const cs = Math.cos(ry), sn = Math.sin(ry), cx2 = Math.cos(rx), sx = Math.sin(rx);
       const sc = Math.min(w, h) * 0.46, cx = w / 2, cy = h / 2;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
-      ctx.fillStyle = `rgb(${colour.map(Math.round).join(",")})`;
+      ctx.strokeStyle = `rgb(${colour.map(Math.round).join(",")})`; ctx.lineCap = "round";
+      // stitches come in three thread weights: light areas get fine thread, dark areas thick
+      const u0 = sc / 300, r1 = 1.3 * u0, r2 = 2.1 * u0, paths = [new Path2D(), new Path2D(), new Path2D()];
       const T = morphing ? (now - phaseStart) / MORPH : 2;
       const tw = now / 1000;
       for (let i = 0; i < N; i++) {
@@ -109,19 +114,21 @@ export default function FaceHero() {
           const c = Math.cos(th), sn2 = Math.sin(th);
           const nx = (x * c - z * sn2) * pinch, nz = (x * sn2 + z * c) * pinch; x = nx; z = nz;
         } else { x = to.x[i]; y = to.y[i]; z = to.z[i]; s = to.s[i]; }
+        const calm = seq[at] === 0 || morphing ? 1 : 0.25;
         if (!reduced) { // always a little alive: each dot drifts, and a slow wave runs through the shape
-          x += Math.sin(tw * 1.3 * fr[i] + ph[i]) * 0.005; y += Math.cos(tw * 1.1 * fr[i] + ph[i]) * 0.005;
-          z += Math.sin(tw * 2 * fr[i] + ph[i]) * 0.02 + Math.sin(y * 5 - tw * 3) * 0.04;
-          s *= 1 + 0.12 * Math.sin(tw * 2.4 * fr[i] + ph[i]);
+          x += Math.sin(tw * 1.3 * fr[i] + ph[i]) * 0.005 * calm; y += Math.cos(tw * 1.1 * fr[i] + ph[i]) * 0.005 * calm;
+          z += (Math.sin(tw * 2 * fr[i] + ph[i]) * 0.02 + Math.sin(y * 5 - tw * 3) * 0.04) * calm;
+          s *= 1 + 0.12 * calm * Math.sin(tw * 2.4 * fr[i] + ph[i]);
         }
         const X = x * cs + z * sn, Z = -x * sn + z * cs;
         const Y = y * cx2 - Z * sx, Z2 = y * sx + Z * cx2;
         const p = 2.8 / (2.8 + Z2);
-        const r = Math.max(0.45, (0.3 + Math.pow(s, 1.1) * 2.6) * p * (sc / 300));
-        ctx.globalAlpha = Math.max(0.75, Math.min(1, 1 - Z2 * 0.25));
-        ctx.beginPath(); ctx.arc(cx + X * sc * p, cy - Y * sc * p, r, 0, 6.283); ctx.fill();
+        const r = Math.max(0.7, (0.3 + Math.pow(s, 1.3) * 2.6) * p * (sc / 300));
+        const qx = cx + X * sc * p, qy = cy - Y * sc * p, hh = r * 1.05;
+        const P = paths[r < r1 ? 0 : r < r2 ? 1 : 2];
+        P.moveTo(qx - hh, qy - hh); P.lineTo(qx + hh, qy + hh); P.moveTo(qx - hh, qy + hh); P.lineTo(qx + hh, qy - hh);
       }
-      ctx.globalAlpha = 1;
+      [1.0, 1.7, 2.5].forEach((lw, k) => { ctx.lineWidth = Math.max(0.8, lw * u0); ctx.stroke(paths[k]); });
       if (alive) raf = requestAnimationFrame(frame);
     };
     const move = (e: PointerEvent) => { const b = el.getBoundingClientRect(); tx = ((e.clientX - b.left) / b.width - 0.5) * 2; ty = ((e.clientY - b.top) / b.height - 0.5) * 2; };
