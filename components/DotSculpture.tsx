@@ -1,17 +1,21 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { projects, type Category } from "@/content/projects";
+import portrait from "@/content/portrait-dots.json";
 
 /* One cloud of halftone dots that turns slowly in 3D and reshapes itself as you scroll:
-   a phone (Product / UX), a network (AI / Data), the Breathing Bag (Creative Tech),
+   first Ram's own profile, then a phone (Product / UX), a network (AI / Data), the Breathing Bag (Creative Tech),
    the Bloom & Rise clock (Spatial / 3D) and a pencil stroke (Visual / Artwork).
    Same dots, five forms. Click the shape (or a step) to see those projects. */
 
-const N = 2200;
+// ✏️ The portrait is a halftone of Ram's profile: [x, y, depth, dot size]
+const FACE = portrait as [number, number, number, number][];
+const N = FACE.length;
 type V = [number, number, number];
 
 // ✏️ Words shown beside each shape.
-const STEPS: { cat: Category; colour: string; line: string }[] = [
+const STEPS: { cat: Category | null; title?: string; colour: string; line: string }[] = [
+  { cat: null, title: "hi, i’m ram.", colour: "#2e37fe", line: "part engineer, part designer. one person, five ways of working. keep scrolling." },
   { cat: "Product / UX", colour: "#fb4bb6", line: "research, flows and screens people can actually use" },
   { cat: "AI / Data", colour: "#9f49be", line: "models, agents and the checks that keep them honest" },
   { cat: "Creative Tech", colour: "#5dc1cf", line: "sensors, motors and code inside real objects" },
@@ -134,7 +138,8 @@ function pencil(): V[] {
   return pts;
 }
 
-const SHAPES = [phone(), network(), bag(), clock(), pencil()];
+const SHAPES: V[][] = [FACE.map(([x, y, z]) => [x, y, z * 0.55] as V), phone(), network(), bag(), clock(), pencil()];
+const SIZES = SHAPES.map((_, i) => (i === 0 ? FACE.map((f) => 0.2 + Math.pow(f[3], 1.2) * 2.3) : null));
 const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const COLS = STEPS.map((s) => hex(s.colour));
 const ease = (t: number) => t * t * (3 - 2 * t);
@@ -176,15 +181,19 @@ export default function DotSculpture() {
       if (!reduced) sway += dt * 0.5;
       drag *= 0.92; spin += drag;
       if (!dragging && Math.abs(drag) < 0.0005) spin *= 0.985; // drift back to facing you
-      const ang = spin + (reduced ? 0 : Math.sin(sway) * 0.6);
-      const A = SHAPES[i], B = SHAPES[i + 1], cA = COLS[i], cB = COLS[i + 1];
+      // the portrait only sways a little, so the profile stays readable
+      const amp = 0.6 - 0.42 * Math.max(0, 1 - prog);
+      const ang = spin + (reduced ? 0 : Math.sin(sway) * amp);
+      const A = SHAPES[i], B = SHAPES[i + 1], cA = COLS[i], cB = COLS[i + 1], sA = SIZES[i], sB = SIZES[i + 1];
       const col = cA.map((v, k) => Math.round(v + (cB[k] - v) * t));
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, w, h);
       const sc = Math.min(w, h) * 0.4, cx = w / 2, cy = h / 2;
       heat += ((mx > -999 ? 1 : 0) - heat) * Math.min(1, dt * 5);
       const R = Math.min(w, h) * 0.16;
-      const cs = Math.cos(ang), sn = Math.sin(ang), ct = Math.cos(tilt), st = Math.sin(tilt);
+      // face-on (no tilt) for the portrait, tilting in as the shapes take over
+      const tl = tilt * Math.min(1, prog);
+      const cs = Math.cos(ang), sn = Math.sin(ang), ct = Math.cos(tl), st = Math.sin(tl);
       ctx.fillStyle = `rgb(${col[0]},${col[1]},${col[2]})`;
       // mid-morph the dots swirl outward a little, so the change reads as one material moving
       const swirl = Math.sin(t * Math.PI) * 0.35;
@@ -202,8 +211,9 @@ export default function DotSculpture() {
           const dx = px - mx, dy = py - my, d = Math.hypot(dx, dy);
           if (d < R) { const k2 = (1 - d / R) ** 2 * 46 * heat; px += (dx / (d || 1)) * k2; py += (dy / (d || 1)) * k2; }
         }
-        const rad = Math.max(0.9, (1.6 + Z2 * -1.1) * p * (sc / 300));
-        ctx.globalAlpha = Math.max(0.35, Math.min(1, 0.85 - Z2 * 0.35));
+        const sz = (sA ? sA[k] : 1) + ((sB ? sB[k] : 1) - (sA ? sA[k] : 1)) * t;
+        const rad = Math.max(0.35, (1.6 + Z2 * -1.1) * p * (sc / 300) * sz);
+        ctx.globalAlpha = Math.max(0.5, Math.min(1, 0.95 - Z2 * 0.3));
         ctx.beginPath(); ctx.arc(px, py, rad, 0, 6.283); ctx.fill();
       }
       ctx.globalAlpha = 1;
@@ -235,24 +245,28 @@ export default function DotSculpture() {
     document.getElementById("work")?.scrollIntoView({ behavior: "smooth" });
   };
   const s = STEPS[step];
-  const count = projects.filter((p) => p.category === s.cat).length;
+  const count = s.cat ? projects.filter((p) => p.category === s.cat).length : projects.length;
 
   return (
     <section ref={wrap} className="sculpt" aria-label="What I work on">
       <div className="sculpt-stage" style={{ ["--sc" as string]: s.colour }}>
-        <p className="sculpt-kicker"><em>one set of dots, five ways of working</em><span>drag to turn it · run your cursor through it · scroll to reshape</span></p>
-        <canvas ref={cv} className="sculpt-canvas" aria-hidden onClick={() => seeWork(s.cat)} />
+        <p className="sculpt-kicker"><em>one set of dots, me and five ways of working</em><span>drag to turn it · run your cursor through it · scroll to reshape</span></p>
+        <canvas ref={cv} className="sculpt-canvas" aria-hidden onClick={() => (s.cat ? seeWork(s.cat) : goTo(1))} />
         <div className="sculpt-side" aria-live="polite">
           <p className="sculpt-num">0{step + 1} / 0{STEPS.length}</p>
-          <h2 className="display sculpt-name">{s.cat.toLowerCase()}</h2>
+          <h2 className="display sculpt-name">{s.title ?? s.cat!.toLowerCase()}</h2>
           <p className="sculpt-line">{s.line}</p>
-          <button className="sculpt-cta" onClick={() => seeWork(s.cat)}>
-            see {count} project{count === 1 ? "" : "s"} →
-          </button>
+          {s.cat ? (
+            <button className="sculpt-cta" onClick={() => seeWork(s.cat!)}>
+              see {count} project{count === 1 ? "" : "s"} →
+            </button>
+          ) : (
+            <button className="sculpt-cta" onClick={() => goTo(1)}>see what i make ↓</button>
+          )}
         </div>
         <nav className="sculpt-steps" aria-label="Disciplines">
           {STEPS.map((x, i) => (
-            <button key={x.cat} aria-label={x.cat} aria-current={i === step} style={{ ["--dc" as string]: x.colour }} onClick={() => goTo(i)} />
+            <button key={x.cat ?? "me"} aria-label={x.cat ?? "me"} aria-current={i === step} style={{ ["--dc" as string]: x.colour }} onClick={() => goTo(i)} />
           ))}
         </nav>
       </div>

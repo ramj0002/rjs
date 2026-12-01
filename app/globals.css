@@ -469,7 +469,7 @@ input[type="range"] { min-height: 28px; cursor: pointer; }
 @media (max-width: 760px) { .site-foot-top nav .foot-next { max-width: none; text-align: left; } }
 
 /* ---------- dot sculpture: one cloud of dots, five disciplines ---------- */
-.sculpt { position: relative; height: 520vh; }
+.sculpt { position: relative; height: 620vh; }
 .sculpt-stage {
   position: sticky; top: 0; height: 100svh; overflow: hidden;
   display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: center;
@@ -492,7 +492,7 @@ input[type="range"] { min-height: 28px; cursor: pointer; }
 .sculpt-steps button { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--dc); background: transparent; cursor: pointer; padding: 0; transition: transform .25s, background .25s; }
 .sculpt-steps button[aria-current="true"] { background: var(--dc); transform: scale(1.3); }
 @media (max-width: 760px) {
-  .sculpt { height: 460vh; }
+  .sculpt { height: 540vh; }
   .sculpt-stage { grid-template-columns: 1fr; grid-template-rows: auto 1fr auto; align-items: start; padding-top: 64px; }
   .sculpt-kicker { position: static; font-size: 1.05rem; }
   .sculpt-kicker span { font-size: .85rem; }
