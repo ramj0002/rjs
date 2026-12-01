@@ -470,7 +470,7 @@ input[type="range"] { min-height: 28px; cursor: pointer; }
 
 /* ---------- face hero: one dotted face, changing words, cross-stitched background ---------- */
 .facehero { position: relative; margin-top: -6vh; padding-bottom: 2vh; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-.fh-face { position: relative; width: min(88vw, 640px); height: min(58svh, 540px); display: block; cursor: pointer; }
+.fh-face { position: relative; width: 100%; height: min(72svh, 680px); display: block; cursor: pointer; }
 .fh-word { position: relative; margin-top: -10px; text-align: center; }
 .fh-btn { background: none; border: 0; cursor: pointer; font: inherit; color: var(--wc); display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 4px 12px; }
 .fh-label { font-size: clamp(2.6rem, 7vw, 6rem); line-height: 1; display: inline-flex; transition: color .4s; }
