@@ -10,9 +10,9 @@ import { site } from "@/content/site";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://www.ramjeetsingh.com"),
-  title: site.title,
-  description: `${site.title}: ${site.tagline} ${site.bio}`,
-  openGraph: { type: "website", siteName: site.title, title: site.title, description: `${site.tagline} ${site.bio}` },
+  title: `${site.title} — product, UX & AI portfolio`,
+  description: site.summary,
+  openGraph: { type: "website", siteName: site.title, title: `${site.title} — product, UX & AI portfolio`, description: site.summary },
   twitter: { card: "summary_large_image" },
 };
 
