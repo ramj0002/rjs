@@ -19,12 +19,12 @@ const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))
 
 type Shape = { x: Float32Array; y: Float32Array; z: Float32Array; s: Float32Array };
 const N = FACE.length;
-const HOLD_FACE = 1500, HOLD_WORD = 1300, MORPH = 950;
+const HOLD_FACE = 1100, HOLD_WORD = 900, MORPH = 1250;
 
 function faceShape(): Shape {
   const idx = FACE.map((_, i) => i).sort((a, b) => FACE[a][0] + FACE[a][1] * 0.3 - (FACE[b][0] + FACE[b][1] * 0.3));
   const sh = { x: new Float32Array(N), y: new Float32Array(N), z: new Float32Array(N), s: new Float32Array(N) };
-  idx.forEach((j, i) => { const [x, y, z, s] = FACE[j]; sh.x[i] = x; sh.y[i] = y; sh.z[i] = z * 0.6; sh.s[i] = s; });
+  idx.forEach((j, i) => { const [x, y, z, s] = FACE[j]; sh.x[i] = x; sh.y[i] = y; sh.z[i] = z * 1.25; sh.s[i] = s; });
   return sh;
 }
 
@@ -68,7 +68,11 @@ export default function FaceHero() {
     const shapes: Shape[] = [faceShape()];
     const seq = [0, 1, 2, 3, 4, 5]; // 0 = face
     let at = 0, from = shapes[0], to = shapes[0], phaseStart = performance.now(), morphing = false, held = 0;
-    const delay = new Float32Array(N).map(() => Math.random() * 0.3);
+    const delay = new Float32Array(N).map(() => Math.random() * 0.12);
+    const ph = new Float32Array(N).map(() => Math.random() * 6.283), fr = new Float32Array(N).map(() => 0.6 + Math.random() * 0.8);
+    // where each dot sits on the double helix the shapes pass through
+    const hu = new Float32Array(N).map((_, i) => (i * 0.6180339) % 1);
+    const rung = new Uint8Array(N).map((_, i) => (i % 5 === 0 ? 1 : 0));
     const buildWords = () => { const hw = Math.min(1.25, (w / 2) / (Math.min(w, h) * 0.46) * 0.92); for (let k = 0; k < 5; k++) shapes[k + 1] = wordShape(WORDS[k].cat, hw); };
     const size = () => { const b = canvas.getBoundingClientRect(); dpr = Math.min(devicePixelRatio || 1, 2); w = b.width; h = b.height; canvas.width = w * dpr; canvas.height = h * dpr; if (shapes.length > 1) buildWords(); };
     const frame = (now: number) => {
@@ -82,25 +86,41 @@ export default function FaceHero() {
             at = (at + 1) % seq.length; from = to; to = shapes[seq[at]]; morphing = true; phaseStart = now; held = 0;
             setN(seq[at] - 1);
           }
-        } else if (now - phaseStart > MORPH + 300) { morphing = false; from = to; }
+        } else if (now - phaseStart > MORPH * 1.2) { morphing = false; from = to; }
       }
       const target = hex(seq[at] === 0 ? BLUE : WORDS[seq[at] - 1].colour);
       colour = colour.map((v, k) => v + (target[k] - v) * Math.min(1, dt * 3));
-      const idle = reduced ? 0 : Math.sin(now / 3000) * (seq[at] === 0 ? 0.18 : 0.1);
+      const idle = reduced ? 0 : Math.sin(now / 2400) * (seq[at] === 0 ? 0.42 : 0.16);
       const ry = mx * 0.5 + idle, rx = -my * 0.28;
       const cs = Math.cos(ry), sn = Math.sin(ry), cx2 = Math.cos(rx), sx = Math.sin(rx);
       const sc = Math.min(w, h) * 0.46, cx = w / 2, cy = h / 2;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
       ctx.fillStyle = `rgb(${colour.map(Math.round).join(",")})`;
       const T = morphing ? (now - phaseStart) / MORPH : 2;
+      const spin = now / 260, tw = now / 1000;
       for (let i = 0; i < N; i++) {
-        const e = ease(Math.min(1, Math.max(0, (T - delay[i]) / 0.7)));
-        let x = from.x[i] + (to.x[i] - from.x[i]) * e, y = from.y[i] + (to.y[i] - from.y[i]) * e;
-        let z = from.z[i] + (to.z[i] - from.z[i]) * e;
-        const s = from.s[i] + (to.s[i] - from.s[i]) * e;
-        if (e > 0 && e < 1) { // swirl outward and back, so it reads as one material changing form
-          const b = Math.sin(Math.PI * e), a = Math.atan2(y, x) + b * 0.6, rr = Math.hypot(x, y) * (1 + b * 0.35);
-          x = Math.cos(a) * rr; y = Math.sin(a) * rr; z += b * 0.5 * (delay[i] - 0.15) * 4;
+        // helix point for this dot: two strands plus rungs between them, spinning
+        const u = hu[i], ang = u * Math.PI * 5 + spin + (i % 2) * Math.PI;
+        const k = rung[i] ? ((i * 0.37) % 1) * 2 - 1 : 1;
+        const hx = Math.cos(ang) * 0.42 * k, hz = Math.sin(ang) * 0.42 * k, hy = (u - 0.5) * 2.1;
+        let x: number, y: number, z: number, s: number;
+        if (morphing) {
+          // from → helix (the top of the helix forms first), then helix → to
+          const d = u * 0.12 + delay[i];
+          const e1 = ease(Math.min(1, Math.max(0, (T - d) / 0.42)));
+          const e2 = ease(Math.min(1, Math.max(0, (T - 0.52 - d) / 0.42)));
+          if (e2 <= 0) {
+            x = from.x[i] + (hx - from.x[i]) * e1; y = from.y[i] + (hy - from.y[i]) * e1; z = from.z[i] + (hz - from.z[i]) * e1;
+            s = from.s[i] + (0.55 - from.s[i]) * e1;
+          } else {
+            x = hx + (to.x[i] - hx) * e2; y = hy + (to.y[i] - hy) * e2; z = hz + (to.z[i] - hz) * e2;
+            s = 0.55 + (to.s[i] - 0.55) * e2;
+          }
+        } else { x = to.x[i]; y = to.y[i]; z = to.z[i]; s = to.s[i]; }
+        if (!reduced) { // always a little alive: each dot drifts, and a slow wave runs through the shape
+          x += Math.sin(tw * 1.3 * fr[i] + ph[i]) * 0.009; y += Math.cos(tw * 1.1 * fr[i] + ph[i]) * 0.009;
+          z += Math.sin(tw * 2 * fr[i] + ph[i]) * 0.03 + Math.sin(y * 5 - tw * 3) * 0.05;
+          s *= 1 + 0.18 * Math.sin(tw * 2.4 * fr[i] + ph[i]);
         }
         const X = x * cs + z * sn, Z = -x * sn + z * cs;
         const Y = y * cx2 - Z * sx, Z2 = y * sx + Z * cx2;

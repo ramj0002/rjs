@@ -493,7 +493,7 @@ input[type="range"] { min-height: 28px; cursor: pointer; }
 .pb-booth.has-strip { padding-bottom: 84%; }
 .pb-svg { width: 100%; height: auto; display: block; color: var(--pb); }
 .pb-enter {
-  position: absolute; left: 72.8%; top: 52%; transform: translate(-50%, -50%);
+  position: absolute; left: 62.5%; top: 52%; transform: translate(-50%, -50%);
   font: inherit; font-size: clamp(1rem, 2.2vw, 1.3rem); color: var(--pb); background: var(--paper);
   border: 2.5px solid var(--pb); border-radius: 6px; padding: 12px 22px; cursor: pointer;
   box-shadow: 4px 4px 0 var(--pb); transition: transform .15s, box-shadow .15s;

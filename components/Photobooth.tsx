@@ -18,6 +18,8 @@ type Style = (typeof STYLES)[number];
 const SHOTS = 3;
 const FW = 480, FH = 360; // one photo on the strip
 
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
+
 /* Draw an image as cross stitches (or halftone dots): darker areas get bigger, heavier marks.
    zoom/oy crop in for the sample strips. */
 function render(src: CanvasImageSource, sw: number, sh: number, out: CanvasRenderingContext2D, ow: number, oh: number,
@@ -34,28 +36,38 @@ function render(src: CanvasImageSource, sw: number, sh: number, out: CanvasRende
   if (mirror) { t.translate(cols, 0); t.scale(-1, 1); }
   t.drawImage(src, cx, cy, cw, ch, 0, 0, cols, rows);
   const d = t.getImageData(0, 0, cols, rows).data;
-  // levels from the 4th and 96th percentile, so the face fills the range and the background stays light
+  // tone: luminance, a little sharpening so eyes and mouth read, then levels from the 1st and 99th
+  // percentile, so a dark room or a bright window doesn't swallow the face
+  const L0 = new Float32Array(cols * rows);
+  for (let i = 0; i < L0.length; i++) L0[i] = d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11;
   const L = new Float32Array(cols * rows);
-  for (let i = 0; i < L.length; i++) L[i] = d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11;
+  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+    let sum = 0, n = 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= cols || yy >= rows) continue; sum += L0[yy * cols + xx]; n++;
+    }
+    const v = L0[y * cols + x]; L[y * cols + x] = v + (v - sum / n) * 0.6;
+  }
   const sorted = Array.from(L).sort((x, y) => x - y);
-  const lo = sorted[Math.floor(L.length * 0.04)], hi = sorted[Math.floor(L.length * 0.96)];
-  const span = Math.max(30, hi - lo);
+  const lo = sorted[Math.floor(L.length * 0.01)], hi = sorted[Math.floor(L.length * 0.99)];
+  const span = Math.max(40, hi - lo);
   out.fillStyle = "#fffdf7"; out.fillRect(0, 0, ow, oh);
   out.fillStyle = ink; out.strokeStyle = ink; out.lineCap = "round";
   for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
-    const v = Math.pow(1 - Math.min(1, Math.max(0, (L[y * cols + x] - lo) / span)), 1.25); // darkness 0..1
+    const v = Math.pow(1 - Math.min(1, Math.max(0, (L[y * cols + x] - lo) / span)), 1.1); // darkness 0..1
     if (style === "dots") {
-      const r = v * cell * 0.62;
-      if (r < 0.5) continue;
+      const r = Math.sqrt(v) * cell * 0.6; // area follows darkness, so tones stay even
+      if (r < 0.45) continue;
       out.beginPath(); out.arc(x * cell + cell / 2 + (y % 2 ? cell / 2 : 0), y * cell + cell / 2, r, 0, 6.283); out.fill();
     } else {
-      if (v < 0.1) continue;
-      const px = x * cell + cell / 2, py = y * cell + cell / 2, h = cell * (0.18 + 0.32 * v);
-      out.lineWidth = cell * (0.1 + 0.2 * v);
-      out.globalAlpha = 0.7 + 0.3 * v;
-      out.beginPath(); out.moveTo(px - h, py + h); out.lineTo(px + h, py - h); out.stroke();
-      out.globalAlpha = 1;
-      out.beginPath(); out.moveTo(px - h, py - h); out.lineTo(px + h, py + h); out.stroke();
+      // real cross stitch: every stitch is the same full X, and tone comes from which squares get one
+      // (ordered dither), plus a lighter thread for the in-between squares
+      const th = BAYER[(y % 4) * 4 + (x % 4)];
+      const px = x * cell + cell / 2, py = y * cell + cell / 2, hh = cell * 0.38;
+      if (v > th) { out.globalAlpha = 1; out.lineWidth = cell * 0.26; }
+      else if (v > th * 0.55 && v > 0.12) { out.globalAlpha = 0.35; out.lineWidth = cell * 0.2; }
+      else continue;
+      out.beginPath(); out.moveTo(px - hh, py + hh); out.lineTo(px + hh, py - hh); out.moveTo(px - hh, py - hh); out.lineTo(px + hh, py + hh); out.stroke();
     }
   }
   out.globalAlpha = 1;
@@ -87,18 +99,23 @@ function makeStrip(frames: HTMLCanvasElement[], ink: string) {
   return c.toDataURL("image/png");
 }
 
-// shading dots for the booth drawing
-const SHADE: [number, number, number][] = [];
-for (let y = 138, row = 0; y < 500; y += 8, row++) for (let x = 46 + (row % 2) * 4; x < 596; x += 8) {
-  let r = 0;
-  if (x > 334) { const f = 0.5 - 0.5 * Math.cos(((x - 336) / 29) * Math.PI * 2); r = (0.35 + 1.6 * f) * (0.55 + 0.45 * (y - 134) / 366); }
-  else if (x < 326) {
-    if (x > 64 && x < 286 && y > 154 && y < 296) continue; // sample window
-    if (x > 140 && x < 210 && y > 340 && y < 378) continue; // slot
-    r = 0.2 + 1.7 * Math.pow((y - 134) / 366, 1.6) * (0.6 + 0.4 * (326 - x) / 280);
+// the booth is drawn like the footer flowers: dotted lines, and halftone fields that are
+// densest in the middle of each panel and fade out to its edges
+type Dot = [number, number, number, number];
+const SHADE: Dot[] = [];
+const field = (x0: number, y0: number, x1: number, y1: number, cx: number, cy: number, R: number, max: number, skip?: (x: number, y: number) => boolean, fold = false) => {
+  for (let y = y0, row = 0; y < y1; y += 7, row++) for (let x = x0 + (row % 2) * 3.5; x < x1; x += 7) {
+    if (skip?.(x, y)) continue;
+    let k = Math.max(0, 1 - Math.hypot((x - cx) / R, (y - cy) / (R * 1.1)));
+    if (fold) k *= 0.35 + 0.65 * (0.5 - 0.5 * Math.cos(((x - 470) / 21) * Math.PI * 2));
+    k = Math.pow(k, 0.8);
+    const r = 0.3 + max * k;
+    if (k > 0.03) SHADE.push([x, y, +r.toFixed(2), +(0.35 + 0.55 * k).toFixed(2)]);
   }
-  if (r > 0.3) SHADE.push([x, y, +r.toFixed(2)]);
-}
+};
+field(46, 136, 326, 502, 186, 420, 230, 1.9, (x, y) => (x > 62 && x < 288 && y > 152 && y < 298) || (x > 140 && x < 210 && y > 340 && y < 378));
+field(468, 140, 596, 502, 540, 330, 200, 2.0, undefined, true); // gathered curtain
+field(334, 140, 466, 502, 400, 470, 130, 1.2, (x, y) => Math.hypot((x - 400) / 46, (y - 432) / 12) < 1 || (x > 396 && x < 404 && y > 440)); // floor shadow inside
 
 type Stage = "outside" | "inside" | "printing";
 
@@ -119,20 +136,34 @@ export default function Photobooth() {
   const styleRef = useRef(style); styleRef.current = style;
   const [samples, setSamples] = useState<string[]>([]);
 
-  // sample strips for the booth window, made from my own photo with the same renderer
+  // sample strips for the booth window: a stick figure striking three poses, through the same renderer
   useEffect(() => {
-    const img = new Image(); img.src = "/about/me.webp";
-    img.onload = () => {
-      const crops: [number, number][] = [[1, 0.3], [1.5, 0.25], [2.1, 0.2]];
-      setSamples([0, 1, 2, 3].map((k) => {
-        const frames = crops.map(([z, oy]) => {
-          const c = document.createElement("canvas"); c.width = FW; c.height = FH;
-          render(img, img.naturalWidth, img.naturalHeight, c.getContext("2d")!, FW, FH, INKS[[0, 1, 3, 5][k]].ink, 12, k % 2 ? "dots" : "stitch", false, z, oy);
-          return c;
-        });
-        return makeStrip(frames, INKS[[0, 1, 3, 5][k]].ink);
-      }));
+    const poses = [
+      { arms: [[-0.9, -0.6], [0.9, -0.6]], legs: [[-0.45, 1], [0.45, 1]] }, // star jump
+      { arms: [[-0.7, 0.5], [0.75, -1.0]], legs: [[-0.3, 1], [0.3, 1]] }, // wave
+      { arms: [[-0.6, -1.0], [0.6, -1.0]], legs: [[-0.55, 0.9], [0.2, 1]] }, // hands up
+    ];
+    const frame = (pose: (typeof poses)[number], tilt: number) => {
+      const c = document.createElement("canvas"); c.width = 240; c.height = 180;
+      const g = c.getContext("2d")!;
+      const bgd = g.createRadialGradient(120, 80, 10, 120, 90, 160); bgd.addColorStop(0, "#ffffff"); bgd.addColorStop(1, "#9a9a9a");
+      g.fillStyle = bgd; g.fillRect(0, 0, 240, 180);
+      g.translate(120, 96); g.scale(1.3, 1.3); g.rotate(tilt); g.strokeStyle = "#000"; g.fillStyle = "#000"; g.lineWidth = 9; g.lineCap = "round"; g.lineJoin = "round";
+      g.beginPath(); g.arc(0, -52, 17, 0, 6.283); g.fill();
+      g.beginPath(); g.moveTo(0, -34); g.lineTo(0, 16); g.stroke();
+      pose.arms.forEach(([x, y]) => { g.beginPath(); g.moveTo(0, -22); g.lineTo(x * 42, -22 + y * 30); g.stroke(); });
+      pose.legs.forEach(([x, y]) => { g.beginPath(); g.moveTo(0, 16); g.lineTo(x * 40, 16 + y * 50); g.stroke(); });
+      return c;
     };
+    document.fonts.ready.then(() => setSamples([0, 3, 1, 5].map((k, j) => {
+      const frames = poses.map((pose, i) => {
+        const c = document.createElement("canvas"); c.width = FW; c.height = FH;
+        const src = frame(pose, (i - 1) * 0.12 * (j % 2 ? -1 : 1));
+        render(src, 240, 180, c.getContext("2d")!, FW, FH, INKS[k].ink, 12, j % 2 ? "dots" : "stitch", false);
+        return c;
+      });
+      return makeStrip(frames, INKS[k].ink);
+    })));
   }, []);
   const busy = useRef(false);
 
@@ -159,7 +190,7 @@ export default function Photobooth() {
       if (v.videoWidth) {
         const b = c.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
         if (c.width !== Math.round(b.width * dpr)) { c.width = Math.round(b.width * dpr); c.height = Math.round(b.height * dpr); }
-        render(v, v.videoWidth, v.videoHeight, g, c.width, c.height, inkRef.current.ink, Math.max(9, c.width / 64), styleRef.current);
+        render(v, v.videoWidth, v.videoHeight, g, c.width, c.height, inkRef.current.ink, Math.max(8, c.width / (styleRef.current === "stitch" ? 78 : 64)), styleRef.current);
       }
       raf = requestAnimationFrame(draw);
     };
@@ -178,7 +209,7 @@ export default function Photobooth() {
       for (let n = 3; n >= 1; n--) { setCount(n); await new Promise((r) => setTimeout(r, 750)); }
       setCount(null); setFlash(true);
       const c = document.createElement("canvas"); c.width = FW; c.height = FH;
-      render(v, v.videoWidth, v.videoHeight, c.getContext("2d")!, FW, FH, inkRef.current.ink, 10, styleRef.current);
+      render(v, v.videoWidth, v.videoHeight, c.getContext("2d")!, FW, FH, inkRef.current.ink, styleRef.current === "stitch" ? 8 : 10, styleRef.current);
       shots.current.push(c);
       await new Promise((r) => setTimeout(r, 180)); setFlash(false);
       await new Promise((r) => setTimeout(r, 500));
@@ -198,7 +229,8 @@ export default function Photobooth() {
     <div className="pb" style={{ ["--pb" as string]: ink.ink }}>
       {stage !== "inside" && (
         <div className={`pb-booth${stage === "printing" ? " has-strip" : ""}`}>
-          <svg className="pb-svg" viewBox="0 0 640 520" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <svg className="pb-svg" viewBox="0 0 640 520" fill="none" stroke="currentColor" strokeWidth="3.4" strokeDasharray="0 6.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <defs><pattern id="pb-dots" width="4.2" height="4.2" patternUnits="userSpaceOnUse"><circle cx="2.1" cy="2.1" r="1.55" fill="currentColor" /></pattern></defs>
             {/* sign */}
             <rect x="120" y="12" width="400" height="78" rx="6" />
             <rect x="132" y="24" width="376" height="54" rx="4" strokeWidth="2" />
@@ -208,8 +240,8 @@ export default function Photobooth() {
             <line x1="40" y1="130" x2="600" y2="130" strokeWidth="2" />
             <line x1="330" y1="130" x2="330" y2="504" />
             {/* halftone shading */}
-            <g fill="currentColor" stroke="none" opacity=".55">
-              {SHADE.map(([x, y, r], i) => <circle key={i} cx={x} cy={y} r={r} />)}
+            <g fill="currentColor" stroke="none">
+              {SHADE.map(([x, y, r, o], i) => <circle key={i} cx={x} cy={y} r={r} opacity={o} />)}
             </g>
             {/* left side: sample strips window and slot */}
             <rect x="66" y="156" width="218" height="138" rx="3" fill="#fffdf7" />
@@ -221,13 +253,15 @@ export default function Photobooth() {
             ))}
             <rect x="150" y="350" width="50" height="16" rx="2" fill="#fffdf7" />
             <line x1="150" y1="370" x2="200" y2="370" strokeWidth="2" />
-            {/* curtain, rod to floor */}
-            <line x1="334" y1="136" x2="596" y2="136" strokeWidth="2" />
-            {Array.from({ length: 9 }, (_, i) => 336 + i * 29).map((x, i) => (
-              <path key={i} d={`M${x} 136 C ${x + 6} 220, ${x - 6} 300, ${x + 3} 380 S ${x - 3} 460, ${x + 2} 502`} strokeWidth="2.5" />
+            {/* stool inside, curtain gathered to the right, rod to floor */}
+            <ellipse cx="400" cy="430" rx="40" ry="10" /><line x1="400" y1="440" x2="400" y2="496" /><line x1="378" y1="498" x2="422" y2="498" />
+            <line x1="334" y1="136" x2="596" y2="136" strokeWidth="2.6" />
+            {Array.from({ length: 6 }, (_, i) => 470 + i * 21).map((x, i) => (
+              <path key={i} d={`M${x} 136 C ${x + 5} 220, ${x - 5} 300, ${x + 3} 380 S ${x - 3} 460, ${x + 2} 502`} strokeWidth="3" />
             ))}
+            <path d="M468 136 C 474 230, 462 320, 470 502" strokeWidth="3" />
             {/* sign text, centred in the sign */}
-            <text x="320" y="52" textAnchor="middle" dominantBaseline="central" fill="currentColor" stroke="none" fontFamily="Anton, Impact, sans-serif" fontSize="40" letterSpacing="3">photobooth</text>
+            <text x="320" y="52" textAnchor="middle" dominantBaseline="central" fill="url(#pb-dots)" stroke="none" fontFamily="Anton, Impact, sans-serif" fontSize="44" letterSpacing="3">photobooth</text>
           </svg>
           {stage === "outside" && (
             <button className="pb-enter" onClick={enter}>step inside →</button>
