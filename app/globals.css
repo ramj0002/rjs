@@ -470,14 +470,14 @@ input[type="range"] { min-height: 28px; cursor: pointer; }
 
 /* ---------- face hero: one dotted face, changing words, cross-stitched background ---------- */
 .facehero { position: relative; height: 100svh; min-height: 620px; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-.fh-bg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.fh-face { position: relative; width: min(92vw, 760px); height: min(66svh, 640px); display: block; }
+.fh-face { position: relative; width: min(92vw, 900px); height: min(70svh, 660px); display: block; cursor: pointer; }
 .fh-word { position: relative; margin-top: -10px; text-align: center; }
 .fh-btn { background: none; border: 0; cursor: pointer; font: inherit; color: var(--wc); display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 4px 12px; }
 .fh-label { font-size: clamp(2.6rem, 7vw, 6rem); line-height: 1; display: inline-flex; transition: color .4s; }
 .fh-label > span { display: inline-block; animation: fh-in .55s cubic-bezier(.2,.9,.3,1.2) both; }
+@keyframes fh-fade { from { opacity: 0; transform: translateY(6px); } to { opacity: .8; } }
 @keyframes fh-in { from { opacity: 0; transform: translateY(0.45em) rotate(6deg); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
-.fh-count { font-size: 1.05rem; color: var(--ink); opacity: .8; transition: opacity .2s; }
+.fh-count { animation: fh-fade .6s both; font-size: 1.1rem; color: var(--ink); opacity: .8; transition: opacity .2s; }
 .fh-btn:hover .fh-count, .fh-btn:focus-visible .fh-count { opacity: 1; text-decoration: underline; text-underline-offset: 4px; }
 @media (max-width: 760px) {
   .facehero { height: auto; min-height: 0; padding: 40px 0 56px; }
@@ -492,15 +492,14 @@ input[type="range"] { min-height: 28px; cursor: pointer; }
 .pb-booth { position: relative; max-width: 760px; margin: 0 auto; }
 .pb-booth.has-strip { padding-bottom: 84%; }
 .pb-svg { width: 100%; height: auto; display: block; color: var(--pb); }
-.pb-sign { position: absolute; left: 0; right: 0; top: 3.2%; font-size: clamp(1.8rem, 6vw, 3.4rem); line-height: 1; letter-spacing: .04em; pointer-events: none; }
 .pb-enter {
-  position: absolute; left: 55%; top: 37%; transform: translate(-25%, 0);
+  position: absolute; left: 72.8%; top: 52%; transform: translate(-50%, -50%);
   font: inherit; font-size: clamp(1rem, 2.2vw, 1.3rem); color: var(--pb); background: var(--paper);
   border: 2.5px solid var(--pb); border-radius: 6px; padding: 12px 22px; cursor: pointer;
   box-shadow: 4px 4px 0 var(--pb); transition: transform .15s, box-shadow .15s;
 }
-.pb-enter:hover { transform: translate(-25%, -2px); box-shadow: 6px 6px 0 var(--pb); }
-.pb-enter:active { transform: translate(-25%, 2px); box-shadow: 1px 1px 0 var(--pb); }
+.pb-enter:hover { transform: translate(-50%, calc(-50% - 2px)); box-shadow: 6px 6px 0 var(--pb); }
+.pb-enter:active { transform: translate(-50%, calc(-50% + 2px)); box-shadow: 1px 1px 0 var(--pb); }
 
 /* the strip: prints out of the slot, then drops toward you */
 .pb-slotbox { position: absolute; left: 0; top: 0; width: 100%; aspect-ratio: 640 / 520; pointer-events: none; }
@@ -541,7 +540,11 @@ input[type="range"] { min-height: 28px; cursor: pointer; }
 .pb-leave { background: var(--paper); color: var(--pb); }
 .pb-go:disabled, .pb-leave:disabled { opacity: .6; cursor: default; }
 .pb-err { margin-top: 16px; color: #c0182b; }
-.pb-privacy { margin: 18px 0 40px; font-size: .95rem; font-style: italic; opacity: .75; }
+.pb { padding-bottom: 40px; }
+.pb-styles { display: flex; border: 2.5px solid var(--pb); border-radius: 6px; overflow: hidden; }
+.pb-styles button { font: inherit; font-size: 1.05rem; padding: 10px 16px; border: 0; background: var(--paper); color: var(--pb); cursor: pointer; }
+.pb-styles button[aria-checked="true"] { background: var(--pb); color: var(--paper); }
+.pb-styles button:disabled { opacity: .6; cursor: default; }
 @media (prefers-reduced-motion: reduce) {
   .pb-drop { animation: none; transform: translate(250%, 118%) rotate(-5deg) scale(3.2); }
   .pb-count { animation: none; }
