@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 /* A small online photobooth. Step in, take three photos, and the booth prints a vintage strip
-   (your chosen ink as a duotone, with grain and a soft vignette) in a halftone-dotted frame,
+   (a direct-flash, late-90s point-and-shoot look, with a cross-stitched border) in a halftone-dotted frame in your ink,
    which slides out of the slot and drops. Everything happens in the visitor's browser. */
 
 const INKS = [
@@ -18,42 +18,75 @@ const FW = 480, FH = 360; // one photo on the strip
 const PAPER = [255, 251, 240];
 const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 
-/* Vintage photo-booth print: black and white with auto levels (so a dark room or a bright window
-   still shows your face), an S-curve, grain and a vignette, then mapped to a duotone:
-   deep ink in the shadows, the ink in the mid-tones, warm paper in the highlights. */
-function vintage(src: CanvasImageSource, sw: number, sh: number, out: CanvasRenderingContext2D, ow: number, oh: number, ink: string, mirror = true) {
+/* Late-90s point-and-shoot look: harsh direct flash (bright centre, darker surroundings), crushed
+   blacks, high contrast, warm skin and cool blues, muted colours elsewhere, and film grain.
+   The photo keeps its own colours; the ink colour only goes on the frame and the stitches. */
+const CURVE = (() => {
+  const lut = new Uint8ClampedArray(256);
+  for (let v = 0; v < 256; v++) {
+    let x = Math.max(0, (v / 255 - 0.07) / 0.93); // crush the blacks
+    x = 0.4 * x + 0.6 * (x * x * (3 - 2 * x)); // strong S-curve
+    lut[v] = Math.round(Math.pow(x, 1.08) * 255);
+  }
+  return lut;
+})();
+function flashPhoto(src: CanvasImageSource, sw: number, sh: number, out: CanvasRenderingContext2D, ow: number, oh: number, mirror = true) {
   if (!sw || !sh || !ow || !oh) return;
   const ar = ow / oh, sar = sw / sh;
   let cw = sw, ch = sh;
   if (sar > ar) cw = sh * ar; else ch = sw / ar;
   const cx = (sw - cw) / 2, cy = (sh - ch) / 2;
   out.save();
-  out.filter = "grayscale(1) blur(0.4px)";
   if (mirror) { out.translate(ow, 0); out.scale(-1, 1); }
   out.drawImage(src, cx, cy, cw, ch, 0, 0, ow, oh);
   out.restore();
   const img = out.getImageData(0, 0, ow, oh), d = img.data;
-  // levels from the 2nd and 98th percentile, sampled
+  // auto exposure: bring the brightest 3% up to near white, so the flash always "fires"
   const hist = new Uint32Array(256); let n = 0;
-  for (let i = 0; i < d.length; i += 4 * 7) { hist[d[i]]++; n++; }
-  let acc = 0, lo = 0, hi = 255;
-  for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc < n * 0.02) lo = v; if (acc < n * 0.98) hi = v; }
-  const span = Math.max(30, hi - lo);
-  const k = hex(ink), deep = k.map((c) => c * 0.42), lut: number[][] = [];
-  for (let v = 0; v < 256; v++) {
-    let t = Math.min(1, Math.max(0, (v - lo) / span));
-    t = t * t * (3 - 2 * t) * 0.8 + t * 0.2; // gentle S-curve
-    lut.push(t < 0.5 ? deep.map((c, j) => c + (k[j] - c) * (t / 0.5)) : k.map((c, j) => c + (PAPER[j] - c) * ((t - 0.5) / 0.5)));
-  }
-  for (let y = 0; y < oh; y++) for (let x = 0; x < ow; x++) {
-    const i = (y * ow + x) * 4;
-    const dx = x / ow - 0.5, dy = y / oh - 0.5, vig = 1 - 0.55 * (dx * dx + dy * dy) * 2;
-    const g = (Math.random() - 0.5) * 34;
-    const v = Math.max(0, Math.min(255, Math.round(d[i] * vig + g * 0.5 + (lo * (1 - vig)))));
-    const c = lut[v];
-    d[i] = c[0] + g * 0.3; d[i + 1] = c[1] + g * 0.3; d[i + 2] = c[2] + g * 0.3;
+  for (let i = 0; i < d.length; i += 4 * 5) { hist[(d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11) | 0]++; n++; }
+  let acc = 0, hi = 255, lo = 0;
+  for (let v = 255; v >= 0; v--) { acc += hist[v]; if (acc > n * 0.03) { hi = v; break; } }
+  acc = 0; for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc > n * 0.02) { lo = v; break; } }
+  const gain = 240 / Math.max(60, hi - lo);
+  for (let y = 0; y < oh; y++) {
+    const dy = y / oh - 0.45;
+    for (let x = 0; x < ow; x++) {
+      const i = (y * ow + x) * 4, dx = x / ow - 0.5, r2 = dx * dx * 1.3 + dy * dy;
+      const fl = 1.18 - 1.25 * r2; // flash falloff: hot centre, dark edges
+      let r = (d[i] - lo) * gain * fl, g = (d[i + 1] - lo) * gain * fl, b = (d[i + 2] - lo) * gain * fl;
+      const l = (r * 0.3 + g * 0.59 + b * 0.11) / 255;
+      // selective saturation: keep warm (skin) and blue (sky) hues, mute the rest
+      const warm = r > g && g > b, blue = b > r && b > g;
+      const sat = warm ? 1.05 : blue ? 1.08 : 0.72, gray = l * 255;
+      r = gray + (r - gray) * sat; g = gray + (g - gray) * sat; b = gray + (b - gray) * sat;
+      // split tone: warm highlights, cool shadows
+      const hw = l * l, sw2 = (1 - l) * (1 - l);
+      r += 16 * hw - 6 * sw2; g += 5 * hw - 1 * sw2; b += -12 * hw + 12 * sw2;
+      const gr = (Math.random() - 0.5) * 26 * (0.6 + 0.4 * (1 - l));
+      d[i] = CURVE[Math.max(0, Math.min(255, r + gr)) | 0];
+      d[i + 1] = CURVE[Math.max(0, Math.min(255, g + gr)) | 0];
+      d[i + 2] = CURVE[Math.max(0, Math.min(255, b + gr * 1.1)) | 0];
+    }
   }
   out.putImageData(img, 0, 0);
+}
+
+// a cross-stitched border inside the photo, with a little stitched heart in one corner
+const HEART = ["01100110", "11111111", "11111111", "01111110", "00111100", "00011000"];
+function stitchBorder(g: CanvasRenderingContext2D, w: number, h: number, ink: string, s = 1) {
+  const step = 11 * s, inset = 14 * s, hh = 3.2 * s;
+  const X = (x: number, y: number) => { g.moveTo(x - hh, y - hh); g.lineTo(x + hh, y + hh); g.moveTo(x - hh, y + hh); g.lineTo(x + hh, y - hh); };
+  g.save(); g.strokeStyle = ink; g.lineWidth = 2 * s; g.lineCap = "round";
+  // soft paper halo under the thread so it reads on dark and light photos alike
+  g.shadowColor = "rgba(255,251,240,.85)"; g.shadowBlur = 2 * s;
+  g.beginPath();
+  const nx = Math.round((w - inset * 2) / step), ny = Math.round((h - inset * 2) / step);
+  const sx = (w - inset * 2) / nx, sy = (h - inset * 2) / ny;
+  for (let i = 0; i <= nx; i++) { X(inset + i * sx, inset); X(inset + i * sx, h - inset); }
+  for (let j = 1; j < ny; j++) { X(inset, inset + j * sy); X(w - inset, inset + j * sy); }
+  const hs = 7 * s, hx = w - inset - 8 * hs - 6 * s, hy = h - inset - 6 * hs - 6 * s;
+  HEART.forEach((row, j) => [...row].forEach((c, i) => { if (c === "1") { const x = hx + i * hs, y = hy + j * hs; const k = hs * 0.36; g.moveTo(x - k, y - k); g.lineTo(x + k, y + k); g.moveTo(x - k, y + k); g.lineTo(x + k, y - k); } }));
+  g.stroke(); g.restore();
 }
 
 function flowerPath(g: CanvasRenderingContext2D, cx: number, cy: number, s: number, ink: string) {
@@ -162,9 +195,9 @@ export default function Photobooth() {
     const frame = (pose: (typeof poses)[number], tilt: number) => {
       const c = document.createElement("canvas"); c.width = FW; c.height = FH;
       const g = c.getContext("2d")!;
-      const bgd = g.createRadialGradient(FW / 2, FH * 0.4, 20, FW / 2, FH / 2, FW * 0.7); bgd.addColorStop(0, "#f4f4f4"); bgd.addColorStop(1, "#6a6a6a");
+      const bgd = g.createLinearGradient(0, 0, 0, FH); bgd.addColorStop(0, "#4f86c9"); bgd.addColorStop(0.62, "#a9c7e6"); bgd.addColorStop(0.63, "#8a7a68"); bgd.addColorStop(1, "#3b3129");
       g.fillStyle = bgd; g.fillRect(0, 0, FW, FH);
-      g.translate(FW / 2, FH * 0.53); g.scale(2.6, 2.6); g.rotate(tilt); g.strokeStyle = "#111"; g.fillStyle = "#111"; g.lineWidth = 8; g.lineCap = "round"; g.lineJoin = "round";
+      g.translate(FW / 2, FH * 0.53); g.scale(2.6, 2.6); g.rotate(tilt); g.strokeStyle = "#e0a07a"; g.fillStyle = "#e9b48f"; g.lineWidth = 8; g.lineCap = "round"; g.lineJoin = "round";
       g.beginPath(); g.arc(0, -52, 16, 0, 6.283); g.fill();
       g.beginPath(); g.moveTo(0, -34); g.lineTo(0, 16); g.stroke();
       pose.arms.forEach(([x, y]) => { g.beginPath(); g.moveTo(0, -22); g.lineTo(x * 42, -22 + y * 30); g.stroke(); });
@@ -174,7 +207,8 @@ export default function Photobooth() {
     document.fonts.ready.then(() => setSamples([0, 3, 1, 5].map((k, j) => {
       const frames = poses.map((pose, i) => {
         const c = document.createElement("canvas"); c.width = FW; c.height = FH;
-        vintage(frame(pose, (i - 1) * 0.12 * (j % 2 ? -1 : 1)), FW, FH, c.getContext("2d", { willReadFrequently: true })!, FW, FH, INKS[k].ink, false);
+        const cg = c.getContext("2d", { willReadFrequently: true })!;
+        flashPhoto(frame(pose, (i - 1) * 0.12 * (j % 2 ? -1 : 1)), FW, FH, cg, FW, FH, false); stitchBorder(cg, FW, FH, INKS[k].ink);
         return c;
       });
       return makeStrip(frames, INKS[k].ink);
@@ -202,7 +236,7 @@ export default function Photobooth() {
     const g = c.getContext("2d", { willReadFrequently: true })!; let raf = 0;
     c.width = 640; c.height = 480;
     const draw = () => {
-      if (v.videoWidth) vintage(v, v.videoWidth, v.videoHeight, g, c.width, c.height, inkRef.current.ink);
+      if (v.videoWidth) { flashPhoto(v, v.videoWidth, v.videoHeight, g, c.width, c.height); stitchBorder(g, c.width, c.height, inkRef.current.ink, c.width / FW); }
       raf = requestAnimationFrame(draw);
     };
     raf = requestAnimationFrame(draw);
@@ -220,7 +254,8 @@ export default function Photobooth() {
       for (let n = 3; n >= 1; n--) { setCount(n); await new Promise((r) => setTimeout(r, 750)); }
       setCount(null); setFlash(true);
       const c = document.createElement("canvas"); c.width = FW; c.height = FH;
-      vintage(v, v.videoWidth, v.videoHeight, c.getContext("2d", { willReadFrequently: true })!, FW, FH, inkRef.current.ink);
+      const cg = c.getContext("2d", { willReadFrequently: true })!;
+      flashPhoto(v, v.videoWidth, v.videoHeight, cg, FW, FH); stitchBorder(cg, FW, FH, inkRef.current.ink);
       shots.current.push(c);
       await new Promise((r) => setTimeout(r, 180)); setFlash(false);
       await new Promise((r) => setTimeout(r, 500));
