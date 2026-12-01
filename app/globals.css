@@ -469,7 +469,7 @@ input[type="range"] { min-height: 28px; cursor: pointer; }
 @media (max-width: 760px) { .site-foot-top nav .foot-next { max-width: none; text-align: left; } }
 
 /* ---------- face hero: one dotted face, changing words, cross-stitched background ---------- */
-.facehero { position: relative; height: 100svh; min-height: 620px; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.facehero { position: relative; margin-top: -6vh; padding-bottom: 2vh; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .fh-face { position: relative; width: min(92vw, 900px); height: min(70svh, 660px); display: block; cursor: pointer; }
 .fh-word { position: relative; margin-top: -10px; text-align: center; }
 .fh-btn { background: none; border: 0; cursor: pointer; font: inherit; color: var(--wc); display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 4px 12px; }

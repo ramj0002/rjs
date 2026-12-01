@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { projects, type Category } from "@/content/projects";
+import type { Category } from "@/content/projects";
 import portrait from "@/content/portrait-dots.json";
 
 /* One cloud of halftone dots: my face, then it re-forms into each kind of work I do
@@ -19,7 +19,7 @@ const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))
 
 type Shape = { x: Float32Array; y: Float32Array; z: Float32Array; s: Float32Array };
 const N = FACE.length;
-const HOLD_FACE = 2600, HOLD_WORD = 2200, MORPH = 1500;
+const HOLD_FACE = 1500, HOLD_WORD = 1300, MORPH = 950;
 
 function faceShape(): Shape {
   const idx = FACE.map((_, i) => i).sort((a, b) => FACE[a][0] + FACE[a][1] * 0.3 - (FACE[b][0] + FACE[b][1] * 0.3));
@@ -58,7 +58,6 @@ export default function FaceHero() {
   const wrap = useRef<HTMLElement>(null);
   const face = useRef<HTMLCanvasElement>(null);
   const [n, setN] = useState(-1); // -1 = face, 0..4 = a word
-  const pause = useRef(false);
 
   // one cloud of dots: my face, then each word, then my face again, on a loop
   useEffect(() => {
@@ -78,7 +77,7 @@ export default function FaceHero() {
       // advance the loop
       if (shapes.length > 1 && !reduced) {
         if (!morphing) {
-          if (!pause.current) held += dt * 1000;
+          held += dt * 1000;
           if (held > (seq[at] === 0 ? HOLD_FACE : HOLD_WORD)) {
             at = (at + 1) % seq.length; from = to; to = shapes[seq[at]]; morphing = true; phaseStart = now; held = 0;
             setN(seq[at] - 1);
@@ -127,7 +126,6 @@ export default function FaceHero() {
   }, []);
 
   const wd = n >= 0 ? WORDS[n] : null;
-  const count = wd ? projects.filter((p) => p.category === wd.cat).length : projects.length;
   const seeWork = () => {
     window.dispatchEvent(new CustomEvent("work-filter", { detail: wd ? wd.cat : "All" }));
     document.getElementById("work")?.scrollIntoView({ behavior: "smooth" });
@@ -135,13 +133,7 @@ export default function FaceHero() {
 
   return (
     <section ref={wrap} className="facehero" aria-label="What I work on">
-      <canvas ref={face} className="fh-face" aria-hidden onClick={seeWork} />
-      <div className="fh-word" style={{ ["--wc" as string]: wd ? wd.colour : BLUE }} onMouseEnter={() => (pause.current = true)} onMouseLeave={() => (pause.current = false)}>
-        <button className="fh-btn" onClick={seeWork}>
-          <span className="sr-only" aria-live="polite">{wd ? wd.cat : "Ram Jeet Singh"}</span>
-          <span key={n} className="fh-count">{wd ? `see ${count} ${wd.cat.toLowerCase()} project${count === 1 ? "" : "s"} →` : `see all ${count} projects ↓`}</span>
-        </button>
-      </div>
+      <canvas ref={face} className="fh-face" role="img" aria-label={wd ? `${wd.cat}: see the projects` : "Ram Jeet Singh, in dots"} onClick={seeWork} />
     </section>
   );
 }
