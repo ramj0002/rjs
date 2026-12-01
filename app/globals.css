@@ -467,3 +467,38 @@ input[type="range"] { min-height: 28px; cursor: pointer; }
 .site-foot-top nav .foot-next em { font-family: var(--serif); font-size: .45em; letter-spacing: 0; vertical-align: middle; margin-right: .3em; }
 .site-foot-top nav .foot-next:hover { color: var(--ci); }
 @media (max-width: 760px) { .site-foot-top nav .foot-next { max-width: none; text-align: left; } }
+
+/* ---------- dot sculpture: one cloud of dots, five disciplines ---------- */
+.sculpt { position: relative; height: 520vh; }
+.sculpt-stage {
+  position: sticky; top: 0; height: 100svh; overflow: hidden;
+  display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: center;
+  padding: 72px max(4vw, 20px) 32px;
+}
+.sculpt-kicker { position: absolute; top: 76px; left: max(4vw, 20px); color: var(--ink); font-size: 1.3rem; z-index: 1; }
+.sculpt-kicker span { display: block; font-size: .95rem; opacity: .7; margin-top: 4px; }
+.sculpt-canvas { width: 100%; height: min(80svh, 820px); margin-top: 40px; display: block; cursor: grab; touch-action: pan-y; }
+.sculpt-canvas:active { cursor: grabbing; }
+.sculpt-side { padding-left: 2vw; }
+.sculpt-num { font-size: 1rem; color: var(--ink); letter-spacing: .08em; }
+.sculpt-name { font-size: clamp(3rem, 7vw, 7rem); line-height: .95; color: var(--sc); margin: 10px 0 18px; transition: color .5s; }
+.sculpt-line { font-size: clamp(1.15rem, 1.6vw, 1.5rem); line-height: 1.45; color: var(--ink); max-width: 26ch; }
+.sculpt-cta {
+  margin-top: 26px; font: inherit; font-size: 1.15rem; color: var(--sc); background: none; cursor: pointer;
+  border: 2px solid var(--sc); border-radius: 999px; padding: 10px 22px; transition: background .25s, color .25s;
+}
+.sculpt-cta:hover, .sculpt-cta:focus-visible { background: var(--sc); color: #fff; }
+.sculpt-steps { position: absolute; right: max(4vw, 20px); top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 14px; }
+.sculpt-steps button { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--dc); background: transparent; cursor: pointer; padding: 0; transition: transform .25s, background .25s; }
+.sculpt-steps button[aria-current="true"] { background: var(--dc); transform: scale(1.3); }
+@media (max-width: 760px) {
+  .sculpt { height: 460vh; }
+  .sculpt-stage { grid-template-columns: 1fr; grid-template-rows: auto 1fr auto; align-items: start; padding-top: 64px; }
+  .sculpt-kicker { position: static; font-size: 1.05rem; }
+  .sculpt-kicker span { font-size: .85rem; }
+  .sculpt-canvas { height: 46svh; }
+  .sculpt-side { padding: 0 0 12px; }
+  .sculpt-name { font-size: 2.8rem; margin: 4px 0 8px; }
+  .sculpt-cta { margin-top: 14px; }
+  .sculpt-steps { top: auto; bottom: 24px; transform: none; flex-direction: row; }
+}

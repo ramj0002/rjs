@@ -32,6 +32,13 @@ export default function WorkGrid() {
     if (c === "All") url.searchParams.delete("f"); else url.searchParams.set("f", slug(c));
     history.replaceState(history.state, "", url.pathname + url.search + url.hash);
   };
+  // The dot sculpture above asks for a category with a "work-filter" event.
+  useLayoutEffect(() => {
+    const on = (e: Event) => setFilter((e as CustomEvent<Category>).detail);
+    window.addEventListener("work-filter", on);
+    return () => window.removeEventListener("work-filter", on);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const router = useRouter();
   // Click anywhere on a card to open the project (the link inside still works for keyboards).
   const open = (e: React.MouseEvent, link: string, internal: boolean) => {
