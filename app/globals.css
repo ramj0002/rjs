@@ -492,7 +492,7 @@ input[type="range"] { min-height: 28px; cursor: pointer; }
 .pb { --paper: #fffdf7; color: var(--pb); max-width: 1000px; margin: 0 auto; padding: 0 max(4vw, 20px); text-align: center; }
 .pb-booth { position: relative; max-width: 760px; margin: 0 auto; }
 .pb-booth.has-strip { padding-bottom: 84%; }
-.pb-svg { width: 100%; height: auto; display: block; color: var(--pb); }
+.pb-svg { width: 100%; height: auto; display: block; color: var(--pb); overflow: visible; }
 .pb-enter {
   position: absolute; left: 51.5%; top: 55%; transform: translate(-50%, -50%); animation: pb-in .9s cubic-bezier(.3,1.5,.5,1) .5s both;
   font: inherit; font-size: clamp(1rem, 2.2vw, 1.25rem); font-style: italic; color: var(--pb);
