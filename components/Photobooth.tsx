@@ -71,21 +71,79 @@ function flashPhoto(src: CanvasImageSource, sw: number, sh: number, out: CanvasR
   out.putImageData(img, 0, 0);
 }
 
-// a cross-stitched border inside the photo, with a little stitched heart in one corner
-const HEART = ["01100110", "11111111", "11111111", "01111110", "00111100", "00011000"];
-function stitchBorder(g: CanvasRenderingContext2D, w: number, h: number, ink: string, s = 1) {
-  const step = 11 * s, inset = 14 * s, hh = 3.2 * s;
-  const X = (x: number, y: number) => { g.moveTo(x - hh, y - hh); g.lineTo(x + hh, y + hh); g.moveTo(x - hh, y + hh); g.lineTo(x + hh, y - hh); };
-  g.save(); g.strokeStyle = ink; g.lineWidth = 2 * s; g.lineCap = "round";
-  // soft paper halo under the thread so it reads on dark and light photos alike
-  g.shadowColor = "rgba(255,251,240,.85)"; g.shadowBlur = 2 * s;
+// each photo gets its own cross-stitched border: ornamental scrolls, hopping rabbits, or hearts
+const SCROLL = [
+  "0111100011100",
+  "1000010100010",
+  "1011010100110",
+  "1001000011100",
+  "0110001111000",
+  "0000011111000",
+  "0001111110110",
+  "0011110000110",
+  "0110011000000",
+  "0100001000000",
+  "0110011000000",
+  "0011110000000",
+];
+const RABBIT = [
+  "000000000010010",
+  "000000000010100",
+  "000000000011100",
+  "000000000111110",
+  "000111110111111",
+  "011111111111110",
+  "111111111111100",
+  "011111111110000",
+  "000111111110000",
+  "000110000110000",
+  "001100000011000",
+  "011000000001100",
+];
+const HEART = ["01010", "11111", "01110", "00100"];
+function stitchBorder(g: CanvasRenderingContext2D, w: number, h: number, ink: string, s = 1, variant = 0) {
+  const c = 6 * s, k = c * 0.42, inset = 12 * s;
+  const X = (x: number, y: number) => { g.moveTo(x - k, y - k); g.lineTo(x + k, y + k); g.moveTo(x - k, y + k); g.lineTo(x + k, y - k); };
+  const art = (rows: string[], x0: number, y0: number, fx = false, fy = false) => rows.forEach((row, j) => [...row].forEach((ch, i) => {
+    if (ch !== "1") return;
+    const ii = fx ? row.length - 1 - i : i, jj = fy ? rows.length - 1 - j : j;
+    X(x0 + ii * c + c / 2, y0 + jj * c + c / 2);
+  }));
+  const line = (x1: number, y1: number, x2: number, y2: number, every = 1) => {
+    const n = Math.max(1, Math.round(Math.hypot(x2 - x1, y2 - y1) / c));
+    for (let i = 0; i <= n; i += every) X(x1 + ((x2 - x1) * i) / n, y1 + ((y2 - y1) * i) / n);
+  };
+  g.save(); g.strokeStyle = ink; g.lineWidth = 1.7 * s; g.lineCap = "round";
+  g.shadowColor = "rgba(255,251,240,.9)"; g.shadowBlur = 2 * s; // a paper halo so thread reads on any photo
   g.beginPath();
-  const nx = Math.round((w - inset * 2) / step), ny = Math.round((h - inset * 2) / step);
-  const sx = (w - inset * 2) / nx, sy = (h - inset * 2) / ny;
-  for (let i = 0; i <= nx; i++) { X(inset + i * sx, inset); X(inset + i * sx, h - inset); }
-  for (let j = 1; j < ny; j++) { X(inset, inset + j * sy); X(w - inset, inset + j * sy); }
-  const hs = 7 * s, hx = w - inset - 8 * hs - 6 * s, hy = h - inset - 6 * hs - 6 * s;
-  HEART.forEach((row, j) => [...row].forEach((c, i) => { if (c === "1") { const x = hx + i * hs, y = hy + j * hs; const k = hs * 0.36; g.moveTo(x - k, y - k); g.lineTo(x + k, y + k); g.moveTo(x - k, y + k); g.lineTo(x + k, y - k); } }));
+  const v = variant % 3;
+  if (v === 0) {
+    // ornamental scrolls in all four corners, joined by single rows of stitches
+    const cw = SCROLL[0].length * c, ch = SCROLL.length * c;
+    art(SCROLL, inset, inset); art(SCROLL, w - inset - cw, inset, true); art(SCROLL, inset, h - inset - ch, false, true); art(SCROLL, w - inset - cw, h - inset - ch, true, true);
+    line(inset + cw + c, inset + c / 2, w - inset - cw - c, inset + c / 2);
+    line(inset + cw + c, h - inset - c / 2, w - inset - cw - c, h - inset - c / 2);
+    line(inset + c / 2, inset + ch + c, inset + c / 2, h - inset - ch - c);
+    line(w - inset - c / 2, inset + ch + c, w - inset - c / 2, h - inset - ch - c);
+  } else if (v === 1) {
+    // three rabbits hopping along the bottom, a dotted running stitch round the rest
+    const rw = RABBIT[0].length * c, rh = RABBIT.length * c, gapX = (w - inset * 2 - rw * 3) / 2;
+    [0, 1, 2].forEach((i) => art(RABBIT, inset + i * (rw + gapX), h - inset - rh - (i === 1 ? 3 * c : 0)));
+    line(inset, inset, w - inset, inset, 2);
+    line(inset, inset, inset, h - inset - rh - c, 2);
+    line(w - inset, inset, w - inset, h - inset - rh - c, 2);
+  } else {
+    // a ring of little hearts
+    const hw = HEART[0].length * c, hh = HEART.length * c, nx = Math.floor((w - inset * 2) / (hw + c * 2)), ny = Math.floor((h - inset * 2 - hh * 2) / (hh + c * 3));
+    for (let i = 0; i < nx; i++) {
+      const x = inset + i * ((w - inset * 2 - hw) / (nx - 1));
+      art(HEART, x, inset); art(HEART, x, h - inset - hh);
+    }
+    for (let j = 1; j <= ny; j++) {
+      const y = inset + j * ((h - inset * 2 - hh) / (ny + 1));
+      art(HEART, inset, y); art(HEART, w - inset - hw, y);
+    }
+  }
   g.stroke(); g.restore();
 }
 
@@ -128,74 +186,36 @@ function makeStrip(frames: HTMLCanvasElement[], ink: string) {
   return c.toDataURL("image/png");
 }
 
-/* The booth drawing, embroidered by hand: each outline becomes a row of cross stitches along its
-   length, and nothing is quite straight. Contours wobble, corners are soft and uneven, and every
-   stitch gets its own size, angle, spacing and thread intensity. Some areas wear away and
-   dissolve into the page. `fill` paints paper behind a shape, so the curtain hides the stool. */
-const rng = (seed: number) => () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-const shapeRand = rng(7);
-// a soft, slightly lopsided rectangle: uneven corner radii, sides that bow a little
-const RR = (x: number, y: number, w: number, h: number, r = 14) => {
-  const k = () => r * (0.55 + shapeRand() * 1.0), b = () => (shapeRand() - 0.5) * 6;
-  const [a, c, d, e] = [k(), k(), k(), k()];
-  return `M${x + a} ${y} Q ${x + w / 2} ${y + b()}, ${x + w - c} ${y} Q ${x + w} ${y}, ${x + w} ${y + c} Q ${x + w + b()} ${y + h / 2}, ${x + w} ${y + h - d} Q ${x + w} ${y + h}, ${x + w - d} ${y + h} Q ${x + w / 2} ${y + h + b()}, ${x + e} ${y + h} Q ${x} ${y + h}, ${x} ${y + h - e} Q ${x + b()} ${y + h / 2}, ${x} ${y + a} Q ${x} ${y}, ${x + a} ${y} Z`;
-};
-// a hand-drawn line: bowed a touch, never ruler-straight
-const L = (x1: number, y1: number, x2: number, y2: number) => {
-  const mx = (x1 + x2) / 2 + (shapeRand() - 0.5) * 5, my = (y1 + y2) / 2 + (shapeRand() - 0.5) * 5;
-  return `M${x1} ${y1} Q ${mx} ${my}, ${x2} ${y2}`;
-};
-const CURTAIN = "M368 138 C 430 132, 520 141, 594 136 C 598 260, 590 380, 596 500 C 540 506, 470 498, 410 503 C 424 452, 446 404, 474 356 C 438 300, 386 230, 368 138 Z";
-const FOLDS = Array.from({ length: 7 }, (_, i) => {
-  // each fold runs from the rod, through the tie-back waist, and fans out to the floor
-  const x0 = 386 + i * 30, xw = 482 + i * 16, xb = 420 + i * 26, wv = (i % 2 ? 6 : -5);
-  return `M${x0} 142 C ${x0 + wv} 230, ${xw - wv} 300, ${xw} 356 C ${xw + wv} 410, ${xb - wv} 452, ${xb} 498`;
+/* The booth: a sculptural, three-quarter view (front face, a side receding to the right, a lid on
+   top), embroidered in clean, even cross stitch over soft airbrushed cobalt shading. The curtain
+   hangs in the doorway, pulled back to show the stool, and drifts gently. */
+const FRONT = "M84 168 C 84 156, 92 150, 104 150 L 412 150 C 424 150, 430 156, 430 168 L 430 512 C 430 520, 424 524, 416 524 L 98 524 C 90 524, 84 520, 84 512 Z";
+const SIDE = "M430 168 C 430 156, 436 148, 446 144 L 544 112 C 554 109, 560 114, 560 124 L 560 468 C 560 476, 556 481, 548 484 L 444 520 C 436 522, 430 518, 430 510 Z";
+const LID = "M104 150 L 412 150 C 420 150, 426 148, 434 145 L 536 114 C 542 112, 538 108, 530 108 L 226 108 C 214 108, 206 110, 198 113 L 100 146 C 96 148, 98 150, 104 150 Z";
+const DOOR = "M250 524 L 250 236 C 250 208, 270 190, 298 190 L 364 190 C 392 190, 410 208, 410 236 L 410 524";
+const CURTAIN = "M256 204 C 300 198, 362 208, 406 202 L 408 522 C 392 528, 374 516, 356 524 C 346 526, 338 520, 330 523 C 336 470, 350 414, 372 364 C 332 322, 280 268, 256 204 Z";
+const FOLDS = Array.from({ length: 6 }, (_, i) => {
+  // each fold flows from the rod, gathers at the tie-back, and fans out to the floor
+  const x0 = 270 + i * 24, xw = 378 + i * 5.5, xb = 342 + i * 12.5, sw = i % 2 ? 9 : -8;
+  return `M${x0} 208 C ${x0 + sw} 260, ${xw - 14 - sw} 312, ${xw} 362 C ${xw + 8} 410, ${xb - sw} 466, ${xb} 518`;
 });
-type Grp = "sign" | "body" | "curtain" | "fold";
-const SHAPES: { d: string; fill?: boolean; step?: number; grp: Grp; win?: boolean }[] = [
-  { d: RR(118, 12, 404, 80, 20), grp: "sign" }, { d: RR(134, 25, 372, 54, 12), step: 9, grp: "sign" },
-  { d: L(202, 92, 199, 112), grp: "sign" }, { d: L(438, 92, 441, 112), grp: "sign" },
-  { d: RR(40, 110, 560, 394, 26), grp: "body" }, { d: L(44, 132, 598, 129), step: 9, grp: "body" }, { d: L(330, 132, 332, 502), grp: "body" },
-  { d: RR(66, 156, 218, 138, 12), grp: "body", win: true },
-  { d: RR(150, 350, 50, 18, 8), grp: "body" }, { d: L(152, 376, 199, 375), step: 9, grp: "body" },
-  // stool, then the curtain pulled across it, tied back
-  { d: "M366 430 C 366 422, 446 420, 446 430 C 446 440, 366 441, 366 430 Z", grp: "body" }, { d: L(406, 441, 407, 495), grp: "body" }, { d: L(383, 498, 430, 497), grp: "body" },
-  { d: L(336, 137, 596, 135), grp: "body" },
-  { d: CURTAIN, fill: true, grp: "curtain" },
+type Grp = "booth" | "curtain" | "fold";
+const SHAPES: { d: string; step?: number; grp: Grp }[] = [
+  { d: LID, grp: "booth" }, { d: FRONT, grp: "booth" }, { d: SIDE, grp: "booth" },
+  { d: "M470 160 L 470 494", step: 9, grp: "booth" }, { d: "M510 146 L 510 480", step: 9, grp: "booth" }, // side panel seams
+  { d: DOOR, grp: "booth" },
+  { d: "M150 394 C 150 388, 154 386, 160 386 L 200 386 C 206 386, 210 388, 210 394", step: 7, grp: "booth" }, // slot
+  // stool, inside the doorway
+  { d: "M268 444 C 268 436, 332 434, 332 444 C 332 452, 268 453, 268 444 Z", grp: "booth" }, { d: "M300 454 L 300 512", grp: "booth" }, { d: "M280 516 C 292 512, 308 512, 320 516", grp: "booth" },
+  { d: "M254 202 L 408 200", step: 7, grp: "curtain" }, // rod
+  { d: CURTAIN, grp: "curtain" },
   ...FOLDS.map((d) => ({ d, step: 9, grp: "fold" as Grp })),
-  { d: "M474 352 C 500 366, 560 368, 596 352", grp: "curtain" },
+  { d: "M372 362 C 384 370, 398 368, 408 360", step: 6, grp: "curtain" }, // tie-back
 ];
-type Stitch = { x: number; y: number; h: number; r: number; o: number; w: number; deep: boolean; tw: number };
-// where the embroidery has worn away: a soft noise field, plus the floor and a lower corner
-const wear = (x: number, y: number) => {
-  const n = 0.5 + 0.28 * Math.sin(x * 0.021 + 0.7) * Math.sin(y * 0.018 + 2.3) + 0.22 * Math.sin((x * 0.6 - y) * 0.011 + 1.1);
-  let d = Math.max(0, (n - 0.68) * 2.6);
-  d += Math.max(0, (y - 470) / 50) * 0.7; // the floor line frays
-  d += Math.max(0, 1 - Math.hypot(x - 40, y - 500) / 120) * 0.8; // bottom-left corner dissolves
-  d += Math.max(0, 1 - Math.hypot(x - 522, y - 12) / 70) * 0.6; // a worn patch on the sign
-  return Math.min(1, d);
-};
-function stitchPath(p: SVGPathElement, step: number, seed: number): Stitch[] {
-  const rand = rng(seed), out: Stitch[] = [], len = p.getTotalLength();
-  const f1 = rand() * 6.28, f2 = rand() * 6.28;
-  for (let t = step * rand(); t < len; t += step * (0.7 + rand() * 0.42)) {
-    const q = p.getPointAtLength(t), q2 = p.getPointAtLength(Math.min(len, t + 1));
-    let nx = -(q2.y - q.y), ny = q2.x - q.x; const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl;
-    const wob = 1.7 * Math.sin(t * 0.045 + f1) + 1.0 * Math.sin(t * 0.13 + f2) + (rand() - 0.5) * 1.2;
-    let x = q.x + nx * wob, y = q.y + ny * wob;
-    const d = wear(x, y);
-    if (rand() < d * 0.8) continue; // worn away
-    x += (rand() - 0.5) * 9 * d; y += (rand() - 0.5) * 9 * d; // loose threads drift
-    out.push({
-      x: +x.toFixed(1), y: +y.toFixed(1),
-      h: (step > 8 ? 1.9 : 2.2) * (0.7 + rand() * 0.6) * (1 - d * 0.3),
-      r: (rand() - 0.5) * 0.6,
-      o: +((0.95 - d * 0.7) * (0.55 + rand() * 0.45)).toFixed(2),
-      w: 1.25 + rand() * 1.0,
-      deep: rand() < 0.16,
-      tw: rand() < 0.08 ? +(rand() * 6).toFixed(2) : -1,
-    });
-  }
+type Stitch = [number, number];
+function stitchPath(p: SVGPathElement, step: number): Stitch[] {
+  const out: Stitch[] = [], len = p.getTotalLength(), n = Math.max(1, Math.round(len / step)), st = len / n;
+  for (let i = 0; i < n; i++) { const q = p.getPointAtLength(i * st + st / 2); out.push([+q.x.toFixed(1), +q.y.toFixed(1)]); }
   return out;
 }
 
@@ -217,13 +237,15 @@ export default function Photobooth() {
   const stream = useRef<MediaStream | null>(null);
   const shots = useRef<HTMLCanvasElement[]>([]);
   const inkRef = useRef(ink); inkRef.current = ink;
+  const shotRef = useRef(shot); shotRef.current = shot;
+  const [zoom, setZoom] = useState(false);
   const busy = useRef(false);
 
-  // turn every outline into hand-made cross stitches
+  // turn every outline into evenly spaced cross stitches
   useEffect(() => {
     const g = measure.current; if (!g) return;
     const paths = Array.from(g.querySelectorAll("path"));
-    setStitches(paths.map((p, i) => stitchPath(p, SHAPES[i].step ?? 7.5, 101 + i * 17)));
+    setStitches(paths.map((p, i) => stitchPath(p, SHAPES[i].step ?? 7.5)));
   }, [stage]);
 
   // sample strips for the booth window: a stick figure striking three poses, printed the same way
@@ -249,7 +271,7 @@ export default function Photobooth() {
       const frames = poses.map((pose, i) => {
         const c = document.createElement("canvas"); c.width = FW; c.height = FH;
         const cg = c.getContext("2d", { willReadFrequently: true })!;
-        flashPhoto(frame(pose, (i - 1) * 0.12 * (j % 2 ? -1 : 1)), FW, FH, cg, FW, FH, false); stitchBorder(cg, FW, FH, INKS[k].ink);
+        flashPhoto(frame(pose, (i - 1) * 0.12 * (j % 2 ? -1 : 1)), FW, FH, cg, FW, FH, false); stitchBorder(cg, FW, FH, INKS[k].ink, 1, i);
         return c;
       });
       return makeStrip(frames, INKS[k].ink);
@@ -277,7 +299,7 @@ export default function Photobooth() {
     const g = c.getContext("2d", { willReadFrequently: true })!; let raf = 0;
     c.width = 640; c.height = 480;
     const draw = () => {
-      if (v.videoWidth) { flashPhoto(v, v.videoWidth, v.videoHeight, g, c.width, c.height); stitchBorder(g, c.width, c.height, inkRef.current.ink, c.width / FW); }
+      if (v.videoWidth) { flashPhoto(v, v.videoWidth, v.videoHeight, g, c.width, c.height); stitchBorder(g, c.width, c.height, inkRef.current.ink, c.width / FW, Math.max(0, shotRef.current - 1)); }
       raf = requestAnimationFrame(draw);
     };
     raf = requestAnimationFrame(draw);
@@ -296,7 +318,7 @@ export default function Photobooth() {
       setCount(null); setFlash(true);
       const c = document.createElement("canvas"); c.width = FW; c.height = FH;
       const cg = c.getContext("2d", { willReadFrequently: true })!;
-      flashPhoto(v, v.videoWidth, v.videoHeight, cg, FW, FH); stitchBorder(cg, FW, FH, inkRef.current.ink);
+      flashPhoto(v, v.videoWidth, v.videoHeight, cg, FW, FH); stitchBorder(cg, FW, FH, inkRef.current.ink, 1, i);
       shots.current.push(c);
       await new Promise((r) => setTimeout(r, 180)); setFlash(false);
       await new Promise((r) => setTimeout(r, 500));
@@ -306,59 +328,72 @@ export default function Photobooth() {
     stop(); setStage("printing"); busy.current = false;
   };
 
-  const again = () => { setStrip(null); setStage("outside"); };
+  const again = () => { setStrip(null); setZoom(false); enter(); };
   const save = () => {
     if (!strip) return;
     const a = document.createElement("a"); a.href = strip; a.download = `ramjeetsingh-photobooth-${Date.now()}.png`; a.click();
   };
 
-  const X = (st: Stitch, k: string) => {
-    const { x, y, h, r } = st, c1 = Math.cos(r + 0.785) * h, s1 = Math.sin(r + 0.785) * h, c2 = Math.cos(r + 2.356) * h, s2 = Math.sin(r + 2.356) * h;
-    const d = `M${(x - c1).toFixed(1)} ${(y - s1).toFixed(1)}L${(x + c1).toFixed(1)} ${(y + s1).toFixed(1)}M${(x - c2).toFixed(1)} ${(y - s2).toFixed(1)}L${(x + c2).toFixed(1)} ${(y + s2).toFixed(1)}`;
-    return <path key={k} d={d} strokeWidth={st.w.toFixed(2)} className={st.deep ? "pb-deep" : undefined}
-      style={st.tw >= 0 ? { ["--o" as string]: st.o, animationDelay: `${st.tw}s` } : { opacity: st.o }} {...(st.tw >= 0 ? { "data-tw": "" } : {})} />;
-  };
-  const layer = (grp: Grp) => SHAPES.map((s, i) => s.grp !== grp ? null : (
-    <g key={i} className={grp === "fold" ? "pb-fold" : undefined} style={grp === "fold" ? { animationDelay: `${-i * 0.7}s`, animationDuration: `${5 + (i % 3) * 0.8}s` } : undefined}>
-      {(s.fill || s.win) && <path d={s.d} fill="#fff" stroke="none" />}
-      {(stitches[i] ?? []).map((st, j) => X(st, `${i}-${j}`))}
-      {/* sample strips sit inside their window */}
-      {s.win && [0, 1, 2, 3].map((k) => samples[k] && (
-        <image key={k} href={samples[k]} x={80 + k * 50} y="166" width="44" height="118" preserveAspectRatio="xMidYMin meet" transform={`rotate(${[-1.5, 1, -0.6, 1.8][k]} ${102 + k * 50} 225)`} />
-      ))}
+  const X = ([x, y]: Stitch, k: string, h = 2.2) => <path key={k} d={`M${x - h} ${y - h}L${x + h} ${y + h}M${x - h} ${y + h}L${x + h} ${y - h}`} />;
+  const layer = (grp: Grp) => SHAPES.map((sh, i) => sh.grp !== grp ? null : (
+    <g key={i} className={grp === "fold" ? "pb-fold" : undefined} style={grp === "fold" ? { animationDelay: `${-i * 0.9}s`, animationDuration: `${5.5 + (i % 3) * 0.9}s` } : undefined}>
+      {(stitches[i] ?? []).map((st, j) => X(st, `${i}-${j}`, sh.step && sh.step > 8 ? 1.9 : 2.2))}
     </g>
   ));
 
+
   return (
     <div className="pb" style={{ ["--pb" as string]: ink.ink }}>
-      {stage !== "inside" && (
-        <div className={`pb-booth${stage === "printing" ? " has-strip" : ""}`}>
-          <svg className="pb-svg" viewBox="0 0 640 520" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden>
-            <defs><pattern id="pb-dots" width="4.2" height="4.2" patternUnits="userSpaceOnUse"><circle cx="2.1" cy="2.1" r="1.55" fill="currentColor" /></pattern></defs>
+      {stage === "outside" && (
+        <div className="pb-booth">
+          <svg className="pb-svg" viewBox="0 0 640 590" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden>
+            <defs>
+              <pattern id="pb-dots" width="4.2" height="4.2" patternUnits="userSpaceOnUse"><circle cx="2.1" cy="2.1" r="1.55" fill="currentColor" /></pattern>
+              <filter id="pb-air" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="34" /></filter>
+              <filter id="pb-soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="7" /></filter>
+              <linearGradient id="pb-side" x1="0" y1="0" x2="1" y2="0.4"><stop offset="0" stopColor="currentColor" stopOpacity=".34" /><stop offset="1" stopColor="currentColor" stopOpacity=".08" /></linearGradient>
+              <linearGradient id="pb-lid" x1="0" y1="1" x2="0.3" y2="0"><stop offset="0" stopColor="currentColor" stopOpacity=".16" /><stop offset="1" stopColor="currentColor" stopOpacity=".02" /></linearGradient>
+              <radialGradient id="pb-front" cx=".25" cy=".2" r="1.1"><stop offset="0" stopColor="currentColor" stopOpacity="0" /><stop offset=".55" stopColor="currentColor" stopOpacity=".05" /><stop offset="1" stopColor="currentColor" stopOpacity=".2" /></radialGradient>
+              <radialGradient id="pb-inside" cx=".35" cy=".78" r=".8"><stop offset="0" stopColor="currentColor" stopOpacity=".08" /><stop offset=".6" stopColor="currentColor" stopOpacity=".32" /><stop offset="1" stopColor="currentColor" stopOpacity=".55" /></radialGradient>
+              <linearGradient id="pb-cloth" x1="0" y1="0" x2="1" y2="0">
+                {[0, 0.18, 0.36, 0.52, 0.66, 0.78, 0.88, 1].map((o, i) => <stop key={i} offset={o} stopColor={i % 2 ? "#ffffff" : "#dfe2ff"} />)}
+              </linearGradient>
+            </defs>
             {/* shapes used only to measure where the stitches go */}
-            <g ref={measure} visibility="hidden">{SHAPES.map((s, i) => <path key={i} d={s.d} />)}</g>
-            <g className="pb-float">
-              {layer("sign")}
-              {/* sign text, halftone dotted */}
-              <text x="320" y="53" textAnchor="middle" dominantBaseline="central" fill="url(#pb-dots)" stroke="none" fontFamily="Anton, Impact, sans-serif" fontSize="44" letterSpacing="3" transform="rotate(-1.2 320 53)">photobooth</text>
+            <g ref={measure} visibility="hidden">{SHAPES.map((sh, i) => <path key={i} d={sh.d} />)}</g>
+            {/* airbrushed atmosphere behind the booth */}
+            <g filter="url(#pb-air)" fill="currentColor" stroke="none" className="pb-haze">
+              <ellipse cx="300" cy="320" rx="270" ry="210" opacity=".16" />
+              <ellipse cx="540" cy="170" rx="120" ry="110" opacity=".22" />
+              <ellipse cx="110" cy="470" rx="110" ry="90" opacity=".14" />
             </g>
-            {layer("body")}
+            <ellipse cx="330" cy="540" rx="250" ry="20" fill="currentColor" opacity=".28" stroke="none" filter="url(#pb-soft)" />
+            {/* soft shading on each face, then the stitched outlines */}
+            <g stroke="none">
+              {[LID, SIDE, FRONT].map((d, i) => <path key={i} d={d} fill="#fff" />)}
+              <path d={LID} fill="url(#pb-lid)" />
+              <path d={SIDE} fill="url(#pb-side)" />
+              <path d={FRONT} fill="url(#pb-front)" />
+              <path d={DOOR + " Z"} fill="url(#pb-inside)" />
+            </g>
+            {/* sample strips float on the front, slightly tilted */}
+            {[0, 1, 2, 3].map((k) => samples[k] && (
+              <image key={k} href={samples[k]} x={102 + k * 34} y={196 + (k % 2) * 6} width="30" height="82" preserveAspectRatio="xMidYMin meet" transform={`rotate(${[-4, 3, -2, 5][k]} ${117 + k * 34} 236)`} style={{ filter: "drop-shadow(0 4px 6px rgba(20,30,140,.25))" }} />
+            ))}
+            {layer("booth")}
             <g className="pb-sway">
+              <path d={CURTAIN} fill="url(#pb-cloth)" stroke="none" />
               {layer("curtain")}
               {layer("fold")}
+            </g>
+            {/* the name floats above, in halftone dots, with a soft glow */}
+            <g className="pb-float">
+              <text x="320" y="66" textAnchor="middle" dominantBaseline="central" fill="currentColor" opacity=".25" filter="url(#pb-soft)" stroke="none" fontFamily="Anton, Impact, sans-serif" fontSize="62" letterSpacing="4">photobooth</text>
+              <text x="320" y="66" textAnchor="middle" dominantBaseline="central" fill="url(#pb-dots)" stroke="none" fontFamily="Anton, Impact, sans-serif" fontSize="62" letterSpacing="4">photobooth</text>
             </g>
           </svg>
           {stage === "outside" && (
             <button className="pb-enter" onClick={enter}>step inside →</button>
-          )}
-          {/* the printed strip slides out of the slot, then drops */}
-          {stage === "printing" && strip && (
-            <div className="pb-slotbox">
-              <div className="pb-drop">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={strip} alt="Your photo strip" />
-              </div>
-            </div>
           )}
         </div>
       )}
@@ -384,10 +419,26 @@ export default function Photobooth() {
         </div>
       )}
 
-      {stage === "printing" && (
-        <div className="pb-after">
-          <button className="pb-go" onClick={save}>download strip</button>
-          <button className="pb-leave" onClick={again}>take another</button>
+      {stage === "printing" && strip && (
+        <div className="pb-result">
+          {/* the strip prints out of a stitched slot, then settles */}
+          <div className="pb-slot" aria-hidden />
+          <button className="pb-print" onClick={() => setZoom(true)} aria-label="See your strip bigger">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={strip} alt="Your photo strip" />
+          </button>
+          <div className="pb-after">
+            <button className="pb-go" onClick={save}>download strip</button>
+            <button className="pb-leave" onClick={again}>take another</button>
+          </div>
+        </div>
+      )}
+      {zoom && strip && (
+        <div className="pb-zoom" role="dialog" aria-label="Your photo strip" onClick={() => setZoom(false)}
+          onKeyDown={(e) => e.key === "Escape" && setZoom(false)} tabIndex={-1} ref={(el) => el?.focus()}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={strip} alt="Your photo strip, full size" />
+          <button className="pb-zoom-x" onClick={() => setZoom(false)}>close</button>
         </div>
       )}
       {err && <p className="pb-err" role="alert">{err}</p>}
