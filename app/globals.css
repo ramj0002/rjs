@@ -469,8 +469,9 @@ input[type="range"] { min-height: 28px; cursor: pointer; }
 @media (max-width: 760px) { .site-foot-top nav .foot-next { max-width: none; text-align: left; } }
 
 /* ---------- face hero: one dotted face, changing words, cross-stitched background ---------- */
-.facehero { position: relative; margin-top: -6vh; padding-bottom: 2vh; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.facehero { position: relative; margin-top: -6vh; padding-bottom: 0; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .fh-face { position: relative; width: min(88vw, 640px); height: min(58svh, 540px); display: block; cursor: pointer; }
+.facehero + .work { padding-top: 8px; }
 .fh-word { position: relative; margin-top: -10px; text-align: center; }
 .fh-btn { background: none; border: 0; cursor: pointer; font: inherit; color: var(--wc); display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 4px 12px; }
 .fh-label { font-size: clamp(2.6rem, 7vw, 6rem); line-height: 1; display: inline-flex; transition: color .4s; }
@@ -493,7 +494,7 @@ input[type="range"] { min-height: 28px; cursor: pointer; }
 .pb-booth.has-strip { padding-bottom: 84%; }
 .pb-svg { width: 100%; height: auto; display: block; color: var(--pb); }
 .pb-enter {
-  position: absolute; left: 62.5%; top: 52%; transform: translate(-50%, -50%);
+  position: absolute; left: 63%; top: 46%; transform: translate(-50%, -50%); animation: pb-in .8s cubic-bezier(.3,1.6,.5,1) .5s both;
   font: inherit; font-size: clamp(1rem, 2.2vw, 1.3rem); color: var(--pb); background: var(--paper);
   border: 2.5px solid var(--pb); border-radius: 6px; padding: 12px 22px; cursor: pointer;
   box-shadow: 4px 4px 0 var(--pb); transition: transform .15s, box-shadow .15s;
@@ -501,6 +502,7 @@ input[type="range"] { min-height: 28px; cursor: pointer; }
 .pb-enter:hover { transform: translate(-50%, calc(-50% - 2px)); box-shadow: 6px 6px 0 var(--pb); }
 .pb-enter:active { transform: translate(-50%, calc(-50% + 2px)); box-shadow: 1px 1px 0 var(--pb); }
 
+@keyframes pb-in { from { opacity: 0; transform: translate(-50%, 60%) scale(.7) rotate(-6deg); } to { opacity: 1; transform: translate(-50%, -50%); } }
 /* the strip: prints out of the slot, then drops toward you */
 .pb-slotbox { position: absolute; left: 0; top: 0; width: 100%; aspect-ratio: 640 / 520; pointer-events: none; }
 .pb-drop { position: absolute; left: 27.3%; top: 70.4%; width: 7.6%; transform-origin: 50% 0; animation: pb-print 4.2s cubic-bezier(.3,.7,.4,1) forwards; }
@@ -547,5 +549,5 @@ input[type="range"] { min-height: 28px; cursor: pointer; }
 .pb-styles button:disabled { opacity: .6; cursor: default; }
 @media (prefers-reduced-motion: reduce) {
   .pb-drop { animation: none; transform: translate(250%, 118%) rotate(-5deg) scale(3.2); }
-  .pb-count { animation: none; }
+  .pb-count, .pb-enter { animation: none; }
 }
