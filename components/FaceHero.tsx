@@ -19,12 +19,12 @@ const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))
 
 type Shape = { x: Float32Array; y: Float32Array; z: Float32Array; s: Float32Array };
 const N = FACE.length;
-const HOLD_FACE = 1100, HOLD_WORD = 900, MORPH = 1250;
+const HOLD_FACE = 1700, HOLD_WORD = 900, MORPH = 1000;
 
 function faceShape(): Shape {
   const idx = FACE.map((_, i) => i).sort((a, b) => FACE[a][0] + FACE[a][1] * 0.3 - (FACE[b][0] + FACE[b][1] * 0.3));
   const sh = { x: new Float32Array(N), y: new Float32Array(N), z: new Float32Array(N), s: new Float32Array(N) };
-  idx.forEach((j, i) => { const [x, y, z, s] = FACE[j]; sh.x[i] = x; sh.y[i] = y; sh.z[i] = z * 1.25; sh.s[i] = s; });
+  idx.forEach((j, i) => { const [x, y, z, s] = FACE[j]; sh.x[i] = x * 1.18; sh.y[i] = y * 1.18; sh.z[i] = z * 1.4; sh.s[i] = Math.min(1, s * 1.12); });
   return sh;
 }
 
@@ -70,9 +70,8 @@ export default function FaceHero() {
     let at = 0, from = shapes[0], to = shapes[0], phaseStart = performance.now(), morphing = false, held = 0;
     const delay = new Float32Array(N).map(() => Math.random() * 0.12);
     const ph = new Float32Array(N).map(() => Math.random() * 6.283), fr = new Float32Array(N).map(() => 0.6 + Math.random() * 0.8);
-    // where each dot sits on the double helix the shapes pass through
+    // a per-dot stagger so the twist ripples through the cloud
     const hu = new Float32Array(N).map((_, i) => (i * 0.6180339) % 1);
-    const rung = new Uint8Array(N).map((_, i) => (i % 5 === 0 ? 1 : 0));
     const buildWords = () => { const hw = Math.min(1.25, (w / 2) / (Math.min(w, h) * 0.46) * 0.92); for (let k = 0; k < 5; k++) shapes[k + 1] = wordShape(WORDS[k].cat, hw); };
     const size = () => { const b = canvas.getBoundingClientRect(); dpr = Math.min(devicePixelRatio || 1, 2); w = b.width; h = b.height; canvas.width = w * dpr; canvas.height = h * dpr; if (shapes.length > 1) buildWords(); };
     const frame = (now: number) => {
@@ -90,43 +89,36 @@ export default function FaceHero() {
       }
       const target = hex(seq[at] === 0 ? BLUE : WORDS[seq[at] - 1].colour);
       colour = colour.map((v, k) => v + (target[k] - v) * Math.min(1, dt * 3));
-      const idle = reduced ? 0 : Math.sin(now / 2400) * (seq[at] === 0 ? 0.42 : 0.16);
+      const idle = reduced ? 0 : Math.sin(now / 2400) * (seq[at] === 0 ? 0.16 : 0.12);
       const ry = mx * 0.5 + idle, rx = -my * 0.28;
       const cs = Math.cos(ry), sn = Math.sin(ry), cx2 = Math.cos(rx), sx = Math.sin(rx);
       const sc = Math.min(w, h) * 0.46, cx = w / 2, cy = h / 2;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
       ctx.fillStyle = `rgb(${colour.map(Math.round).join(",")})`;
       const T = morphing ? (now - phaseStart) / MORPH : 2;
-      const spin = now / 260, tw = now / 1000;
+      const tw = now / 1000;
       for (let i = 0; i < N; i++) {
-        // helix point for this dot: two strands plus rungs between them, spinning
-        const u = hu[i], ang = u * Math.PI * 5 + spin + (i % 2) * Math.PI;
-        const k = rung[i] ? ((i * 0.37) % 1) * 2 - 1 : 1;
-        const hx = Math.cos(ang) * 0.42 * k, hz = Math.sin(ang) * 0.42 * k, hy = (u - 0.5) * 2.1;
         let x: number, y: number, z: number, s: number;
         if (morphing) {
-          // from → helix (the top of the helix forms first), then helix → to
-          const d = u * 0.12 + delay[i];
-          const e1 = ease(Math.min(1, Math.max(0, (T - d) / 0.42)));
-          const e2 = ease(Math.min(1, Math.max(0, (T - 0.52 - d) / 0.42)));
-          if (e2 <= 0) {
-            x = from.x[i] + (hx - from.x[i]) * e1; y = from.y[i] + (hy - from.y[i]) * e1; z = from.z[i] + (hz - from.z[i]) * e1;
-            s = from.s[i] + (0.55 - from.s[i]) * e1;
-          } else {
-            x = hx + (to.x[i] - hx) * e2; y = hy + (to.y[i] - hy) * e2; z = hz + (to.z[i] - hz) * e2;
-            s = 0.55 + (to.s[i] - 0.55) * e2;
-          }
+          // travel with a DNA-like twist: the cloud winds around its vertical axis, more at the
+          // top and bottom than the middle, pinching in, then unwinds into the next shape
+          const e = ease(Math.min(1, Math.max(0, (T - delay[i] - hu[i] * 0.08) / 0.8)));
+          x = from.x[i] + (to.x[i] - from.x[i]) * e; y = from.y[i] + (to.y[i] - from.y[i]) * e;
+          z = from.z[i] + (to.z[i] - from.z[i]) * e; s = from.s[i] + (to.s[i] - from.s[i]) * e;
+          const b = Math.sin(Math.PI * e), th = b * (1.4 + y * 2.2) * ((i % 2) ? 1 : -1) * 0.5 + b * y * 2.4, pinch = 1 - 0.3 * b;
+          const c = Math.cos(th), sn2 = Math.sin(th);
+          const nx = (x * c - z * sn2) * pinch, nz = (x * sn2 + z * c) * pinch; x = nx; z = nz;
         } else { x = to.x[i]; y = to.y[i]; z = to.z[i]; s = to.s[i]; }
         if (!reduced) { // always a little alive: each dot drifts, and a slow wave runs through the shape
-          x += Math.sin(tw * 1.3 * fr[i] + ph[i]) * 0.009; y += Math.cos(tw * 1.1 * fr[i] + ph[i]) * 0.009;
-          z += Math.sin(tw * 2 * fr[i] + ph[i]) * 0.03 + Math.sin(y * 5 - tw * 3) * 0.05;
-          s *= 1 + 0.18 * Math.sin(tw * 2.4 * fr[i] + ph[i]);
+          x += Math.sin(tw * 1.3 * fr[i] + ph[i]) * 0.005; y += Math.cos(tw * 1.1 * fr[i] + ph[i]) * 0.005;
+          z += Math.sin(tw * 2 * fr[i] + ph[i]) * 0.02 + Math.sin(y * 5 - tw * 3) * 0.04;
+          s *= 1 + 0.12 * Math.sin(tw * 2.4 * fr[i] + ph[i]);
         }
         const X = x * cs + z * sn, Z = -x * sn + z * cs;
         const Y = y * cx2 - Z * sx, Z2 = y * sx + Z * cx2;
         const p = 2.8 / (2.8 + Z2);
-        const r = Math.max(0.35, (0.2 + Math.pow(s, 1.2) * 2.3) * p * (sc / 300));
-        ctx.globalAlpha = Math.max(0.55, Math.min(1, 0.95 - Z2 * 0.3));
+        const r = Math.max(0.45, (0.3 + Math.pow(s, 1.1) * 2.6) * p * (sc / 300));
+        ctx.globalAlpha = Math.max(0.75, Math.min(1, 1 - Z2 * 0.25));
         ctx.beginPath(); ctx.arc(cx + X * sc * p, cy - Y * sc * p, r, 0, 6.283); ctx.fill();
       }
       ctx.globalAlpha = 1;
