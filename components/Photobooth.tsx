@@ -86,19 +86,29 @@ const SCROLL = [
   "0110011000000",
   "0011110000000",
 ];
-const RABBIT = [
-  "000000000010010",
-  "000000000010100",
-  "000000000011100",
-  "000000000111110",
-  "000111110111111",
-  "011111111111110",
-  "111111111111100",
-  "011111111110000",
-  "000111111110000",
-  "000110000110000",
-  "001100000011000",
-  "011000000001100",
+// running hares, one stretched out mid-leap and one gathered, after an old stamp print
+const HARE_LONG = [
+  "0000000000000000001000",
+  "0000000000000000001100",
+  "0000000000000000011110",
+  "0001111111111111111111",
+  "0111111111111111111110",
+  "1111111111111111111000",
+  "0110011111000000110000",
+  "1100000011100000011000",
+  "1000000000110000001110",
+];
+const HARE_TUCK = [
+  "0000000000000100",
+  "0000000000001100",
+  "0000111111011110",
+  "0011111111111111",
+  "0111111111111110",
+  "1111111111111100",
+  "1111111111110000",
+  "0111001111000000",
+  "0011100011100000",
+  "0110000001110000",
 ];
 const HEART = ["01010", "11111", "01110", "00100"];
 function stitchBorder(g: CanvasRenderingContext2D, w: number, h: number, ink: string, s = 1, variant = 0) {
@@ -118,20 +128,21 @@ function stitchBorder(g: CanvasRenderingContext2D, w: number, h: number, ink: st
   g.beginPath();
   const v = variant % 3;
   if (v === 0) {
-    // ornamental scrolls in all four corners, joined by single rows of stitches
+    // ornamental scrolls in the four corners only
     const cw = SCROLL[0].length * c, ch = SCROLL.length * c;
     art(SCROLL, inset, inset); art(SCROLL, w - inset - cw, inset, true); art(SCROLL, inset, h - inset - ch, false, true); art(SCROLL, w - inset - cw, h - inset - ch, true, true);
-    line(inset + cw + c, inset + c / 2, w - inset - cw - c, inset + c / 2);
-    line(inset + cw + c, h - inset - c / 2, w - inset - cw - c, h - inset - c / 2);
-    line(inset + c / 2, inset + ch + c, inset + c / 2, h - inset - ch - c);
-    line(w - inset - c / 2, inset + ch + c, w - inset - c / 2, h - inset - ch - c);
   } else if (v === 1) {
-    // three rabbits hopping along the bottom, a dotted running stitch round the rest
-    const rw = RABBIT[0].length * c, rh = RABBIT.length * c, gapX = (w - inset * 2 - rw * 3) / 2;
-    [0, 1, 2].forEach((i) => art(RABBIT, inset + i * (rw + gapX), h - inset - rh - (i === 1 ? 3 * c : 0)));
-    line(inset, inset, w - inset, inset, 2);
-    line(inset, inset, inset, h - inset - rh - c, 2);
-    line(w - inset, inset, w - inset, h - inset - rh - c, 2);
+    // a little run of hares across the top-right corner, no frame
+    const hc = c * 0.8, gap = hc * 3;
+    const hares = [HARE_LONG, HARE_TUCK, HARE_LONG];
+    const total = hares.reduce((t, hh) => t + hh[0].length * hc, 0) + gap * 2;
+    let x = w - inset - total;
+    const cs = c; // draw at the smaller cell size
+    hares.forEach((hh, i) => {
+      hh.forEach((row, j) => [...row].forEach((chh, ii) => { if (chh === "1") { const k2 = hc * 0.42, px = x + ii * hc + hc / 2, py = inset + (i === 1 ? 0 : hc * 1.5) + j * hc + hc / 2; g.moveTo(px - k2, py - k2); g.lineTo(px + k2, py + k2); g.moveTo(px - k2, py + k2); g.lineTo(px + k2, py - k2); } }));
+      x += hh[0].length * hc + gap;
+    });
+    void cs; void line;
   } else {
     // a ring of little hearts
     const hw = HEART[0].length * c, hh = HEART.length * c, nx = Math.floor((w - inset * 2) / (hw + c * 2)), ny = Math.floor((h - inset * 2 - hh * 2) / (hh + c * 3));
@@ -239,6 +250,23 @@ export default function Photobooth() {
   const inkRef = useRef(ink); inkRef.current = ink;
   const shotRef = useRef(shot); shotRef.current = shot;
   const [zoom, setZoom] = useState(false);
+  const [ejecting, setEjecting] = useState(false);
+  const [ej, setEj] = useState<{ dx: number; dy: number; s: number } | null>(null);
+  const boothRef = useRef<HTMLDivElement>(null);
+  const printRef = useRef<HTMLButtonElement>(null);
+
+  // the strip comes out of the booth's slot, then flies down into place while the booth fades
+  // (measured once the strip image has loaded, so we know its real size)
+  const launch = () => {
+    if (stage !== "printing" || !ejecting || ej) return;
+    const svg = boothRef.current?.querySelector("svg"), btn = printRef.current;
+    if (!svg || !btn) return;
+    const r = svg.getBoundingClientRect(), b = btn.getBoundingClientRect();
+    if (!b.width) return;
+    const sx = r.left + (180 / 640) * r.width, sy = r.top + (394 / 590) * r.height;
+    setEj({ dx: sx - (b.left + b.width / 2), dy: sy - b.top, s: ((46 / 640) * r.width) / b.width });
+    window.setTimeout(() => { setEjecting(false); setEj(null); }, 3300);
+  };
   const busy = useRef(false);
 
   // turn every outline into evenly spaced cross stitches
@@ -325,7 +353,7 @@ export default function Photobooth() {
     }
     setShot(0);
     setStrip(build());
-    stop(); setStage("printing"); busy.current = false;
+    stop(); setEj(null); setEjecting(!matchMedia("(prefers-reduced-motion: reduce)").matches); setStage("printing"); busy.current = false;
   };
 
   const again = () => { setStrip(null); setZoom(false); enter(); };
@@ -344,8 +372,8 @@ export default function Photobooth() {
 
   return (
     <div className="pb" style={{ ["--pb" as string]: ink.ink }}>
-      {stage === "outside" && (
-        <div className="pb-booth">
+      {(stage === "outside" || (stage === "printing" && ejecting)) && (
+        <div className={`pb-booth${stage === "printing" ? " pb-ghost" : ""}`} ref={boothRef}>
           <svg className="pb-svg" viewBox="0 0 640 590" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden>
             <defs>
               <pattern id="pb-dots" width="4.2" height="4.2" patternUnits="userSpaceOnUse"><circle cx="2.1" cy="2.1" r="1.55" fill="currentColor" /></pattern>
@@ -422,12 +450,12 @@ export default function Photobooth() {
       {stage === "printing" && strip && (
         <div className="pb-result">
           {/* the strip prints out of a stitched slot, then settles */}
-          <div className="pb-slot" aria-hidden />
-          <button className="pb-print" onClick={() => setZoom(true)} aria-label="See your strip bigger">
+          <button className="pb-print" ref={printRef} onClick={() => setZoom(true)} aria-label="See your strip bigger">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={strip} alt="Your photo strip" />
+            <img src={strip} alt="Your photo strip" onLoad={launch} className={ej ? "eject" : ejecting ? "pending" : undefined}
+              style={ej ? { ["--dx" as string]: `${ej.dx}px`, ["--dy" as string]: `${ej.dy}px`, ["--s" as string]: ej.s } : undefined} />
           </button>
-          <div className="pb-after">
+          <div className={`pb-after${ejecting ? " later" : ""}`}>
             <button className="pb-go" onClick={save}>download strip</button>
             <button className="pb-leave" onClick={again}>take another</button>
           </div>
