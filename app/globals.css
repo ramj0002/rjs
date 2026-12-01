@@ -503,6 +503,17 @@ input[type="range"] { min-height: 28px; cursor: pointer; }
 .pb-enter:active { transform: translate(-50%, calc(-50% + 2px)); box-shadow: 1px 1px 0 var(--pb); }
 
 @keyframes pb-in { from { opacity: 0; transform: translate(-50%, 60%) scale(.7) rotate(-6deg); } to { opacity: 1; transform: translate(-50%, -50%); } }
+/* the embroidered booth: thread that breathes, a curtain that drifts, a sign that sways */
+.pb-svg .pb-deep { stroke: color-mix(in srgb, currentColor 72%, #000a3a); }
+.pb-svg [data-tw] { opacity: var(--o); animation: pb-tw 4.5s ease-in-out infinite; }
+@keyframes pb-tw { 50% { opacity: calc(var(--o) * .25); } }
+.pb-sway, .pb-fold, .pb-float { transform-box: fill-box; }
+.pb-sway { transform-origin: 50% 0; animation: pb-sway 7.5s ease-in-out infinite alternate; }
+@keyframes pb-sway { from { transform: skewX(-1deg); } to { transform: skewX(1.3deg) translateX(1px); } }
+.pb-fold { transform-origin: 50% 0; animation: pb-fold 5.5s ease-in-out infinite alternate; }
+@keyframes pb-fold { from { transform: skewX(-1.6deg); } to { transform: skewX(1.9deg) scaleY(1.008); } }
+.pb-float { transform-origin: 50% 100%; animation: pb-float 9s ease-in-out infinite alternate; }
+@keyframes pb-float { from { transform: rotate(-.5deg); } to { transform: rotate(.6deg) translateY(-1.5px); } }
 /* the strip: prints out of the slot, then drops toward you */
 .pb-slotbox { position: absolute; left: 0; top: 0; width: 100%; aspect-ratio: 640 / 520; pointer-events: none; }
 .pb-drop { position: absolute; left: 27.3%; top: 70.4%; width: 7.6%; transform-origin: 50% 0; animation: pb-print 4.2s cubic-bezier(.3,.7,.4,1) forwards; }
@@ -549,5 +560,5 @@ input[type="range"] { min-height: 28px; cursor: pointer; }
 .pb-styles button:disabled { opacity: .6; cursor: default; }
 @media (prefers-reduced-motion: reduce) {
   .pb-drop { animation: none; transform: translate(250%, 118%) rotate(-5deg) scale(3.2); }
-  .pb-count, .pb-enter { animation: none; }
+  .pb-count, .pb-enter, .pb-sway, .pb-fold, .pb-float, .pb-svg [data-tw] { animation: none; }
 }

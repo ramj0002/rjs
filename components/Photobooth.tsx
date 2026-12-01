@@ -128,31 +128,76 @@ function makeStrip(frames: HTMLCanvasElement[], ink: string) {
   return c.toDataURL("image/png");
 }
 
-/* The booth drawing, as shapes that get cross-stitched: each outline becomes a row of little X
-   stitches along its length. `fill` paints paper behind the shape first, so the curtain hides
-   the stool behind it. Order matters: later shapes sit on top. */
-const R = (x: number, y: number, w: number, h: number) => `M${x} ${y}h${w}v${h}h${-w}Z`;
-const L = (x1: number, y1: number, x2: number, y2: number) => `M${x1} ${y1}L${x2} ${y2}`;
-const CURTAIN = "M366 136 L596 136 L596 502 L408 502 C 420 452, 446 404, 474 356 C 440 300, 384 226, 366 136 Z";
+/* The booth drawing, embroidered by hand: each outline becomes a row of cross stitches along its
+   length, and nothing is quite straight. Contours wobble, corners are soft and uneven, and every
+   stitch gets its own size, angle, spacing and thread intensity. Some areas wear away and
+   dissolve into the page. `fill` paints paper behind a shape, so the curtain hides the stool. */
+const rng = (seed: number) => () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const shapeRand = rng(7);
+// a soft, slightly lopsided rectangle: uneven corner radii, sides that bow a little
+const RR = (x: number, y: number, w: number, h: number, r = 14) => {
+  const k = () => r * (0.55 + shapeRand() * 1.0), b = () => (shapeRand() - 0.5) * 6;
+  const [a, c, d, e] = [k(), k(), k(), k()];
+  return `M${x + a} ${y} Q ${x + w / 2} ${y + b()}, ${x + w - c} ${y} Q ${x + w} ${y}, ${x + w} ${y + c} Q ${x + w + b()} ${y + h / 2}, ${x + w} ${y + h - d} Q ${x + w} ${y + h}, ${x + w - d} ${y + h} Q ${x + w / 2} ${y + h + b()}, ${x + e} ${y + h} Q ${x} ${y + h}, ${x} ${y + h - e} Q ${x + b()} ${y + h / 2}, ${x} ${y + a} Q ${x} ${y}, ${x + a} ${y} Z`;
+};
+// a hand-drawn line: bowed a touch, never ruler-straight
+const L = (x1: number, y1: number, x2: number, y2: number) => {
+  const mx = (x1 + x2) / 2 + (shapeRand() - 0.5) * 5, my = (y1 + y2) / 2 + (shapeRand() - 0.5) * 5;
+  return `M${x1} ${y1} Q ${mx} ${my}, ${x2} ${y2}`;
+};
+const CURTAIN = "M368 138 C 430 132, 520 141, 594 136 C 598 260, 590 380, 596 500 C 540 506, 470 498, 410 503 C 424 452, 446 404, 474 356 C 438 300, 386 230, 368 138 Z";
 const FOLDS = Array.from({ length: 7 }, (_, i) => {
   // each fold runs from the rod, through the tie-back waist, and fans out to the floor
-  const x0 = 384 + i * 30, xw = 482 + i * 16, xb = 418 + i * 26;
-  return `M${x0} 140 C ${x0} 240, ${xw} 300, ${xw} 356 C ${xw} 410, ${xb} 450, ${xb} 500`;
+  const x0 = 386 + i * 30, xw = 482 + i * 16, xb = 420 + i * 26, wv = (i % 2 ? 6 : -5);
+  return `M${x0} 142 C ${x0 + wv} 230, ${xw - wv} 300, ${xw} 356 C ${xw + wv} 410, ${xb - wv} 452, ${xb} 498`;
 });
-const SHAPES: { d: string; fill?: boolean; step?: number }[] = [
-  { d: R(120, 12, 400, 78) }, { d: R(132, 24, 376, 54), step: 9 },
-  { d: L(200, 90, 200, 108) }, { d: L(440, 90, 440, 108) },
-  { d: R(40, 108, 560, 396) }, { d: L(40, 130, 600, 130), step: 9 }, { d: L(330, 130, 330, 504) },
-  { d: R(66, 156, 218, 138) },
-  { d: R(150, 350, 50, 16) }, { d: L(150, 374, 200, 374), step: 9 },
+type Grp = "sign" | "body" | "curtain" | "fold";
+const SHAPES: { d: string; fill?: boolean; step?: number; grp: Grp; win?: boolean }[] = [
+  { d: RR(118, 12, 404, 80, 20), grp: "sign" }, { d: RR(134, 25, 372, 54, 12), step: 9, grp: "sign" },
+  { d: L(202, 92, 199, 112), grp: "sign" }, { d: L(438, 92, 441, 112), grp: "sign" },
+  { d: RR(40, 110, 560, 394, 26), grp: "body" }, { d: L(44, 132, 598, 129), step: 9, grp: "body" }, { d: L(330, 132, 332, 502), grp: "body" },
+  { d: RR(66, 156, 218, 138, 12), grp: "body", win: true },
+  { d: RR(150, 350, 50, 18, 8), grp: "body" }, { d: L(152, 376, 199, 375), step: 9, grp: "body" },
   // stool, then the curtain pulled across it, tied back
-  { d: "M366 430 a40 10 0 1 0 80 0 a40 10 0 1 0 -80 0" }, { d: L(406, 440, 406, 496) }, { d: L(384, 498, 428, 498) },
-  { d: L(334, 136, 596, 136) },
-  { d: CURTAIN, fill: true },
-  ...FOLDS.map((d) => ({ d, step: 9 })),
-  { d: "M474 352 Q 535 366, 596 352" },
+  { d: "M366 430 C 366 422, 446 420, 446 430 C 446 440, 366 441, 366 430 Z", grp: "body" }, { d: L(406, 441, 407, 495), grp: "body" }, { d: L(383, 498, 430, 497), grp: "body" },
+  { d: L(336, 137, 596, 135), grp: "body" },
+  { d: CURTAIN, fill: true, grp: "curtain" },
+  ...FOLDS.map((d) => ({ d, step: 9, grp: "fold" as Grp })),
+  { d: "M474 352 C 500 366, 560 368, 596 352", grp: "curtain" },
 ];
-type Stitch = [number, number];
+type Stitch = { x: number; y: number; h: number; r: number; o: number; w: number; deep: boolean; tw: number };
+// where the embroidery has worn away: a soft noise field, plus the floor and a lower corner
+const wear = (x: number, y: number) => {
+  const n = 0.5 + 0.28 * Math.sin(x * 0.021 + 0.7) * Math.sin(y * 0.018 + 2.3) + 0.22 * Math.sin((x * 0.6 - y) * 0.011 + 1.1);
+  let d = Math.max(0, (n - 0.68) * 2.6);
+  d += Math.max(0, (y - 470) / 50) * 0.7; // the floor line frays
+  d += Math.max(0, 1 - Math.hypot(x - 40, y - 500) / 120) * 0.8; // bottom-left corner dissolves
+  d += Math.max(0, 1 - Math.hypot(x - 522, y - 12) / 70) * 0.6; // a worn patch on the sign
+  return Math.min(1, d);
+};
+function stitchPath(p: SVGPathElement, step: number, seed: number): Stitch[] {
+  const rand = rng(seed), out: Stitch[] = [], len = p.getTotalLength();
+  const f1 = rand() * 6.28, f2 = rand() * 6.28;
+  for (let t = step * rand(); t < len; t += step * (0.7 + rand() * 0.42)) {
+    const q = p.getPointAtLength(t), q2 = p.getPointAtLength(Math.min(len, t + 1));
+    let nx = -(q2.y - q.y), ny = q2.x - q.x; const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl;
+    const wob = 1.7 * Math.sin(t * 0.045 + f1) + 1.0 * Math.sin(t * 0.13 + f2) + (rand() - 0.5) * 1.2;
+    let x = q.x + nx * wob, y = q.y + ny * wob;
+    const d = wear(x, y);
+    if (rand() < d * 0.8) continue; // worn away
+    x += (rand() - 0.5) * 9 * d; y += (rand() - 0.5) * 9 * d; // loose threads drift
+    out.push({
+      x: +x.toFixed(1), y: +y.toFixed(1),
+      h: (step > 8 ? 1.9 : 2.2) * (0.7 + rand() * 0.6) * (1 - d * 0.3),
+      r: (rand() - 0.5) * 0.6,
+      o: +((0.95 - d * 0.7) * (0.55 + rand() * 0.45)).toFixed(2),
+      w: 1.25 + rand() * 1.0,
+      deep: rand() < 0.16,
+      tw: rand() < 0.08 ? +(rand() * 6).toFixed(2) : -1,
+    });
+  }
+  return out;
+}
 
 type Stage = "outside" | "inside" | "printing";
 
@@ -174,15 +219,11 @@ export default function Photobooth() {
   const inkRef = useRef(ink); inkRef.current = ink;
   const busy = useRef(false);
 
-  // turn every outline into evenly spaced cross stitches
+  // turn every outline into hand-made cross stitches
   useEffect(() => {
     const g = measure.current; if (!g) return;
     const paths = Array.from(g.querySelectorAll("path"));
-    setStitches(paths.map((p, i) => {
-      const len = p.getTotalLength(), step = SHAPES[i].step ?? 7.5, out: Stitch[] = [];
-      for (let t = step / 2; t < len; t += step) { const q = p.getPointAtLength(t); out.push([+q.x.toFixed(1), +q.y.toFixed(1)]); }
-      return out;
-    }));
+    setStitches(paths.map((p, i) => stitchPath(p, SHAPES[i].step ?? 7.5, 101 + i * 17)));
   }, [stage]);
 
   // sample strips for the booth window: a stick figure striking three poses, printed the same way
@@ -271,7 +312,22 @@ export default function Photobooth() {
     const a = document.createElement("a"); a.href = strip; a.download = `ramjeetsingh-photobooth-${Date.now()}.png`; a.click();
   };
 
-  const X = (x: number, y: number, k: string, h = 2.3) => <path key={k} d={`M${x - h} ${y - h}L${x + h} ${y + h}M${x - h} ${y + h}L${x + h} ${y - h}`} />;
+  const X = (st: Stitch, k: string) => {
+    const { x, y, h, r } = st, c1 = Math.cos(r + 0.785) * h, s1 = Math.sin(r + 0.785) * h, c2 = Math.cos(r + 2.356) * h, s2 = Math.sin(r + 2.356) * h;
+    const d = `M${(x - c1).toFixed(1)} ${(y - s1).toFixed(1)}L${(x + c1).toFixed(1)} ${(y + s1).toFixed(1)}M${(x - c2).toFixed(1)} ${(y - s2).toFixed(1)}L${(x + c2).toFixed(1)} ${(y + s2).toFixed(1)}`;
+    return <path key={k} d={d} strokeWidth={st.w.toFixed(2)} className={st.deep ? "pb-deep" : undefined}
+      style={st.tw >= 0 ? { ["--o" as string]: st.o, animationDelay: `${st.tw}s` } : { opacity: st.o }} {...(st.tw >= 0 ? { "data-tw": "" } : {})} />;
+  };
+  const layer = (grp: Grp) => SHAPES.map((s, i) => s.grp !== grp ? null : (
+    <g key={i} className={grp === "fold" ? "pb-fold" : undefined} style={grp === "fold" ? { animationDelay: `${-i * 0.7}s`, animationDuration: `${5 + (i % 3) * 0.8}s` } : undefined}>
+      {(s.fill || s.win) && <path d={s.d} fill="#fff" stroke="none" />}
+      {(stitches[i] ?? []).map((st, j) => X(st, `${i}-${j}`))}
+      {/* sample strips sit inside their window */}
+      {s.win && [0, 1, 2, 3].map((k) => samples[k] && (
+        <image key={k} href={samples[k]} x={80 + k * 50} y="166" width="44" height="118" preserveAspectRatio="xMidYMin meet" transform={`rotate(${[-1.5, 1, -0.6, 1.8][k]} ${102 + k * 50} 225)`} />
+      ))}
+    </g>
+  ));
 
   return (
     <div className="pb" style={{ ["--pb" as string]: ink.ink }}>
@@ -281,19 +337,16 @@ export default function Photobooth() {
             <defs><pattern id="pb-dots" width="4.2" height="4.2" patternUnits="userSpaceOnUse"><circle cx="2.1" cy="2.1" r="1.55" fill="currentColor" /></pattern></defs>
             {/* shapes used only to measure where the stitches go */}
             <g ref={measure} visibility="hidden">{SHAPES.map((s, i) => <path key={i} d={s.d} />)}</g>
-            {SHAPES.map((s, i) => (
-              <g key={i}>
-                {s.fill && <path d={s.d} fill="#fffdf7" stroke="none" />}
-                {i === 7 && <path d={s.d} fill="#fffdf7" stroke="none" />}
-                {(stitches[i] ?? []).map(([x, y], j) => X(x, y, `${i}-${j}`, s.step ? 2 : 2.3))}
-                {/* sample strips sit inside their window */}
-                {i === 7 && [0, 1, 2, 3].map((k) => samples[k] && (
-                  <image key={k} href={samples[k]} x={80 + k * 50} y="166" width="44" height="118" preserveAspectRatio="xMidYMin meet" />
-                ))}
-              </g>
-            ))}
-            {/* sign text, halftone dotted */}
-            <text x="320" y="52" textAnchor="middle" dominantBaseline="central" fill="url(#pb-dots)" stroke="none" fontFamily="Anton, Impact, sans-serif" fontSize="44" letterSpacing="3">photobooth</text>
+            <g className="pb-float">
+              {layer("sign")}
+              {/* sign text, halftone dotted */}
+              <text x="320" y="53" textAnchor="middle" dominantBaseline="central" fill="url(#pb-dots)" stroke="none" fontFamily="Anton, Impact, sans-serif" fontSize="44" letterSpacing="3" transform="rotate(-1.2 320 53)">photobooth</text>
+            </g>
+            {layer("body")}
+            <g className="pb-sway">
+              {layer("curtain")}
+              {layer("fold")}
+            </g>
           </svg>
           {stage === "outside" && (
             <button className="pb-enter" onClick={enter}>step inside →</button>
