@@ -162,7 +162,21 @@ const HEART = [
   "00001110000",
   "00000100000",
 ];
+// borders are drawn once per size, ink and design, then stamped onto every frame: drawing the heart
+// border's ~2,000 stitches live on each camera frame was what made the third photo lag
+const BORDERS = new Map<string, HTMLCanvasElement>();
 function photoBorder(g: CanvasRenderingContext2D, w: number, h: number, ink: string, variant = 0) {
+  const key = `${w}x${h}|${ink}|${variant % 3}|${ART.corner ? 1 : 0}${ART.hares ? 1 : 0}`;
+  let c = BORDERS.get(key);
+  if (!c) {
+    c = document.createElement("canvas"); c.width = w; c.height = h;
+    drawBorder(c.getContext("2d")!, w, h, ink, variant);
+    if (BORDERS.size > 40) BORDERS.clear();
+    BORDERS.set(key, c);
+  }
+  g.drawImage(c, 0, 0);
+}
+function drawBorder(g: CanvasRenderingContext2D, w: number, h: number, ink: string, variant = 0) {
   const inset = w * 0.025;
   g.save();
   g.shadowColor = "rgba(255,251,240,.75)"; g.shadowBlur = Math.max(1, w / 300);
@@ -182,11 +196,13 @@ function photoBorder(g: CanvasRenderingContext2D, w: number, h: number, ink: str
     const heart = (x0: number, y0: number) => HEART.forEach((row, j) => [...row].forEach((ch, i) => {
       if (ch !== "1") return;
       const x = x0 + i * c + c / 2, y = y0 + j * c + c / 2;
-      g.beginPath(); g.moveTo(x - k, y - k); g.lineTo(x + k, y + k); g.moveTo(x - k, y + k); g.lineTo(x + k, y - k); g.stroke();
+      g.moveTo(x - k, y - k); g.lineTo(x + k, y + k); g.moveTo(x - k, y + k); g.lineTo(x + k, y - k);
     }));
+    g.beginPath();
     const nx = Math.max(2, Math.floor((w - inset * 2) / (hw + c * 3))), ny = Math.max(0, Math.floor((h - inset * 2 - hh * 2) / (hh + c * 3)));
     for (let i = 0; i < nx; i++) { const x = inset + i * ((w - inset * 2 - hw) / (nx - 1)); heart(x, inset); heart(x, h - inset - hh); }
     for (let j = 1; j <= ny; j++) { const y = inset + j * ((h - inset * 2 - hh) / (ny + 1)); heart(inset, y); heart(w - inset - hw, y); }
+    g.stroke();
   }
   g.restore();
 }
