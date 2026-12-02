@@ -18,11 +18,11 @@ const COUNTDOWN = 3000; // ms per photo
 const FW = 480, FH = 360; // one photo on the strip (landscape; phones held upright take 360 x 480)
 // phones held upright get a tall viewfinder and tall photos
 const portrait = () => typeof window !== "undefined" && matchMedia("(max-width: 600px) and (orientation: portrait)").matches;
-// on phones the viewfinder takes whatever height is free; photos match its shape (between 3:4 and about 1:2)
-const tallRatio = (el: Element | null) => {
-  const r = el?.getBoundingClientRect();
-  return r && r.width ? Math.min(2.2, Math.max(4 / 3, r.height / r.width)) : 4 / 3;
-};
+// any phone, upright or sideways: the viewfinder follows the camera's own shape
+const phone = () => typeof window !== "undefined" && matchMedia("(max-width: 600px) and (orientation: portrait), (orientation: landscape) and (max-height: 500px)").matches;
+// on phones the viewfinder takes the camera's own shape (set from the live feed), so the preview,
+// the photos and the strip all show the camera's full view with nothing cropped or zoomed
+const feedRatio = (v: HTMLVideoElement | null) => (v && v.videoWidth ? v.videoHeight / v.videoWidth : 4 / 3);
 const PAPER = [255, 251, 240];
 const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 
@@ -267,6 +267,7 @@ export default function Photobooth() {
   const [ej, setEj] = useState<{ dx: number; dy: number; s: number } | null>(null);
   const video = useRef<HTMLVideoElement>(null);
   const preview = useRef<HTMLCanvasElement>(null);
+  const unitRef = useRef<HTMLDivElement>(null);
   const stream = useRef<MediaStream | null>(null);
   const shots = useRef<HTMLCanvasElement[]>([]);
   const inkRef = useRef(ink); inkRef.current = ink;
@@ -321,7 +322,8 @@ export default function Photobooth() {
     v.srcObject = stream.current; v.play().catch(() => {});
     const g = c.getContext("2d", { willReadFrequently: true })!; let raf = 0, tick = 0;
     const draw = () => {
-      const want = portrait() ? [480, Math.round(480 * tallRatio(c))] : [640, 480];
+      const want = phone() ? [640, Math.round(640 * feedRatio(v))] : [640, 480];
+      if (v.videoWidth) unitRef.current?.style.setProperty("--ar", `${v.videoWidth} / ${v.videoHeight}`);
       if (c.width !== want[0] || c.height !== want[1]) { c.width = want[0]; c.height = want[1]; }
       if (v.videoWidth && ++tick % 8 === 1) thumbs.current.forEach((t, k) => { if (t) flashPhoto(v, v.videoWidth, v.videoHeight, t.getContext("2d", { willReadFrequently: true })!, t.width, t.height, true, LOOKS[k].id); });
       if (v.videoWidth) { flashPhoto(v, v.videoWidth, v.videoHeight, g, c.width, c.height, true, lookRef.current); photoBorder(g, c.width, c.height, inkRef.current.ink, Math.max(0, shotRef.current - 1)); }
@@ -354,7 +356,7 @@ export default function Photobooth() {
         tick();
       });
       setCount(null); setRing(null); setFlash(true); setPulse((p) => p + 1);
-      const [pw, ph] = portrait() ? [360, Math.round(360 * tallRatio(preview.current))] : [FW, FH];
+      const [pw, ph] = phone() ? (feedRatio(v) > 1 ? [360, Math.round(360 * feedRatio(v))] : [FW, Math.round(FW * feedRatio(v))]) : [FW, FH];
       const c = document.createElement("canvas"); c.width = pw; c.height = ph;
       const cg = c.getContext("2d", { willReadFrequently: true })!;
       flashPhoto(v, v.videoWidth, v.videoHeight, cg, pw, ph, true, lookRef.current); photoBorder(cg, pw, ph, inkRef.current.ink, i);
@@ -443,7 +445,7 @@ export default function Photobooth() {
           </div>
           <div className="pb-console">
           <div className="pb-stage">
-            <div className="pb-unit">
+            <div className="pb-unit" ref={unitRef}>
               <canvas ref={preview} className="pb-live" aria-label="Your camera, through the booth's lens" />
               <span className="pb-ink pb-unit-img" style={{ ["--m" as string]: "url(/photobooth/unit-ink.webp)" }} />
               <video ref={video} playsInline muted className="pb-video" />

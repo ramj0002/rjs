@@ -744,6 +744,37 @@ html.pb-locked, html.pb-locked body { overflow: hidden; overscroll-behavior: non
   .pb-panel { padding: 18px 16px; }
 }
 
+/* phone upright: the viewfinder is exactly the camera's shape, as big as fits; the frame scales with it */
+@media (max-width: 600px) and (orientation: portrait) {
+  .pb-stage { container-type: size; display: grid; place-items: center; }
+  /* the screen itself has the camera's shape; the 8px bezel sits around it */
+  .pb-unit { --ar: 3 / 4; flex: none; aspect-ratio: auto; height: auto; width: min(100cqw, (100cqh - 16px) * (var(--ar)) + 16px); }
+  .pb-live { aspect-ratio: var(--ar); height: auto; }
+}
+/* phone sideways: a compact console, the screen as tall as the phone allows, controls in a slim column */
+@media (orientation: landscape) and (max-height: 500px) {
+  .pb-drape { width: 34px; }
+  .pb-console { width: calc(100vw - 2 * 34px - env(safe-area-inset-left) - env(safe-area-inset-right)); height: calc(100dvh - 64px); top: calc(50% - 24px); border-radius: 20px;
+    grid-template-columns: minmax(190px, .3fr) 1fr; }
+  .pb-top { left: calc(34px + 12px + env(safe-area-inset-left)); bottom: max(8px, env(safe-area-inset-bottom)); }
+  .pb-out { font-size: 16px; min-height: 38px; }
+  .pb-panel { margin: 10px 0 10px 10px; padding: 12px; gap: 8px; }
+  .pb-panel::before, .pb-panel::after { display: none; }
+  .pb-lbl, .pb-ctl-go .pb-lbl { font-size: 15px; }
+  .pb-ctl { gap: 4px; }
+  .pb-looks { display: flex; overflow-x: auto; max-width: 100%; gap: 6px; scrollbar-width: none; }
+  .pb-looks canvas { width: 50px; }
+  .pb-looks span { font-size: 11px; }
+  .pb-keys { grid-template-columns: repeat(6, 26px); }
+  .pb-keys button { width: 26px; height: 30px; }
+  .pb-keys button::before { width: 16px; height: 16px; }
+  .pb-shutter { --sz: 52px; }
+  .pb-stage { padding: 10px; }
+  .pb-unit { --ar: 16 / 9; padding: 8px; border-radius: 14px; aspect-ratio: auto; height: auto; width: min(100cqw, (100cqh - 16px) * (var(--ar)) + 16px); }
+  .pb-live { aspect-ratio: var(--ar); height: auto; }
+  .pb-count { inset: 8px; }
+}
+
 /* bigger words on the controls */
 .pb-out { font-size: 22px; min-height: 50px; padding: 0 22px 2px 18px; border-radius: 16px; }
 .pb-lbl, .pb-ctl-go .pb-lbl { font-size: 24px; }
