@@ -520,87 +520,65 @@ input[type="range"] { min-height: 28px; cursor: pointer; }
    the viewfinder as large as the space allows, and the control plate at the bottom, all kept
    inside the iPhone safe areas. */
 html.pb-locked, html.pb-locked body { overflow: hidden; overscroll-behavior: none; }
-.pb-in { position: fixed; inset: 0; z-index: 1000; height: 100dvh; background: #fff; overflow: hidden; outline: none; text-align: left;
+.pb-in { position: fixed; inset: 0; z-index: 1000; height: 100dvh; background: #fff; font-family: var(--serif); color: var(--blue); overflow: hidden; outline: none; text-align: left;
   display: flex; flex-direction: column;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   --ink-dark: #0d1470; --label: system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif; }
-.pb-room { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; user-select: none; pointer-events: none; }
-.pb-drape { position: absolute; top: 0; height: 100%; width: clamp(34px, 9vw, 230px); object-fit: cover; object-position: right top; user-select: none; pointer-events: none;
+.pb-drape { position: absolute; top: 0; height: 100%; width: clamp(44px, 11vw, 230px); object-fit: cover; object-position: 40% top; user-select: none; pointer-events: none;
   transform-origin: 50% 0; animation: pb-drape 7s ease-in-out infinite alternate; }
 .pb-drape-l { left: 0; }
 .pb-drape-r { right: 0; transform: scaleX(-1); animation-name: pb-drape-r; }
 @keyframes pb-drape { from { transform: skewX(-.6deg); } to { transform: skewX(.8deg); } }
 @keyframes pb-drape-r { from { transform: scaleX(-1) skewX(-.6deg); } to { transform: scaleX(-1) skewX(.8deg); } }
 
-.pb-top { position: relative; flex: none; height: 60px; display: flex; align-items: center; padding: 0 max(16px, 4vw); }
-.pb-out { min-height: 44px; font-family: var(--label); font-size: 16px; font-weight: 600; color: var(--ink-dark); background: rgba(255, 255, 255, .95);
-  border: 1px solid rgba(13, 20, 112, .3); border-radius: 99px; padding: 0 18px; cursor: pointer; box-shadow: 0 1px 0 rgba(13, 20, 112, .12); }
-.pb-out:hover:not(:disabled) { border-color: var(--ink-dark); }
-.pb-out:focus-visible { outline: 3px solid var(--ink-dark); outline-offset: 2px; }
-.pb-out:disabled { opacity: .5; }
+.pb-top { position: relative; flex: none; height: 64px; display: flex; align-items: center; padding: 0 calc(clamp(44px, 11vw, 230px) + 14px); }
+/* step out: an italic serif link with a hand-drawn-ish underline, like the rest of the site */
+.pb-out { min-height: 44px; font-family: var(--serif); font-size: 19px; font-style: italic; color: var(--blue); background: none; border: 0; padding: 0 4px; cursor: pointer;
+  background-image: linear-gradient(currentColor, currentColor); background-size: 100% 1.5px; background-position: 0 78%; background-repeat: no-repeat; transition: background-size .25s, opacity .2s; }
+.pb-out span { display: inline-block; transition: transform .25s; }
+.pb-out:hover:not(:disabled) span { transform: translateX(-4px); }
+.pb-out:focus-visible { outline: 2px solid var(--blue); outline-offset: 4px; }
+.pb-out:disabled { opacity: .4; }
 
-/* the camera housing, cropped to its body; the live camera sits behind its glass */
-.pb-stage { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; padding: 4px max(14px, 3vw) 14px; container-type: size; }
-.pb-unit { position: relative; aspect-ratio: 1000 / 712; width: min(100cqw - 4px, (100cqh - 4px) * 1000 / 712, 1100px); }
+/* the camera: as big as the space allows, in its housing */
+.pb-stage { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; padding: 0 max(12px, 2vw) 10px; container-type: size; }
+.pb-unit { position: relative; aspect-ratio: 1000 / 712; width: min(100cqw - 4px, (100cqh - 4px) * 1000 / 712, 1300px); }
 .pb-unit-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; user-select: none; pointer-events: none; }
 .pb-live { position: absolute; left: 13.6%; top: 17.1%; width: 72.8%; height: 75.8%; background: #0b1060; }
 .pb-video { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.pb-count { position: absolute; left: 13.6%; top: 17.1%; width: 72.8%; height: 75.8%; display: grid; place-items: center; pointer-events: none;
+  font-size: min(30cqh, 22cqw); line-height: 1; color: #fff; text-shadow: 0 0 .1em rgba(13, 20, 112, .55); animation: pb-tick .75s ease-out both; }
+@keyframes pb-tick { from { transform: scale(1.35); opacity: 0; } 25% { opacity: 1; } to { transform: scale(1); opacity: .9; } }
+.pb-shotno { position: absolute; right: 16%; top: 19.5%; font-family: var(--serif); font-style: italic; font-size: 15px; color: #fff; background: rgba(13, 20, 112, .55); padding: 2px 10px; border-radius: 99px; }
 .pb-flash { position: fixed; inset: 0; background: #fff; animation: pb-flash .3s ease-out forwards; pointer-events: none; z-index: 2; }
 @keyframes pb-flash { from { opacity: 1; } to { opacity: 0; } }
 
-/* the control plate: a physical panel with clean, solid labels */
-.pb-panel { position: relative; flex: none; width: min(100% - 2 * max(14px, 3vw), 860px); margin: 0 auto max(14px, 2vh);
-  display: grid; grid-template-columns: 1.25fr 1fr 1fr; align-items: start; gap: 8px; padding: 18px 14px 14px; border-radius: 18px;
-  background: #eff1fb radial-gradient(circle, rgba(46, 55, 254, .12) .8px, transparent 1.2px) 0 0 / 6px 6px;
-  box-shadow: 0 0 0 1px rgba(13, 20, 112, .22), inset 0 2px 0 #fff, inset 0 -3px 0 rgba(13, 20, 112, .08), 0 10px 24px -14px rgba(13, 20, 112, .5); }
-.pb-panel::before, .pb-panel::after { content: ""; position: absolute; top: 10px; width: 7px; height: 7px; border-radius: 50%; background: #c9cde9; box-shadow: inset 0 1px 1px rgba(13, 20, 112, .4); }
-.pb-panel::before { left: 10px; } .pb-panel::after { right: 10px; }
-.pb-ctl { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; }
-.pb-lbl { font-family: var(--label); font-size: 12px; font-weight: 650; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-dark); text-align: center; line-height: 1.2; }
-.pb-val { font-family: var(--label); font-size: 13px; font-weight: 500; color: var(--ink-dark); text-transform: capitalize; min-height: 1.2em; }
-.pb-keys { display: grid; grid-template-columns: repeat(3, 40px); justify-content: center; gap: 2px; padding: 4px; border-radius: 14px; background: #e3e6f5;
-  box-shadow: inset 0 2px 4px rgba(13, 20, 112, .22), inset 0 -1px 0 #fff; }
+/* controls: just the frame colour and the shutter, in the site's serif and blue */
+.pb-panel { position: relative; flex: none; margin: 0 auto max(18px, 3vh); display: flex; align-items: center; justify-content: center; gap: clamp(28px, 7vw, 72px); padding: 4px 12px; }
+.pb-ctl { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.pb-lbl { font-family: var(--serif); font-size: 17px; font-style: italic; color: var(--blue); text-align: center; line-height: 1.2; }
+.pb-val { font-family: var(--serif); font-size: 15px; color: var(--blue); min-height: 1.2em; }
+.pb-keys { display: grid; grid-template-columns: repeat(3, 40px); justify-content: center; }
 .pb-keys button { width: 40px; height: 40px; border: 0; padding: 0; background: none; cursor: pointer; display: grid; place-items: center; -webkit-tap-highlight-color: transparent; }
-.pb-keys button::before { content: ""; width: 22px; height: 22px; border-radius: 50%; background: var(--k);
-  box-shadow: 0 0 0 2px #f7f8fd, 0 0 0 3px rgba(13, 20, 112, .3), inset 0 2px 1px rgba(255, 255, 255, .45), inset 0 -2px 2px rgba(0, 0, 0, .28), 0 2px 2px rgba(13, 20, 112, .25);
-  transition: transform .1s, box-shadow .1s; }
-.pb-keys button[aria-checked="true"]::before { transform: translateY(1px);
-  box-shadow: 0 0 0 2px #f7f8fd, 0 0 0 4px var(--ink-dark), inset 0 -1px 1px rgba(255, 255, 255, .3), inset 0 2px 3px rgba(0, 0, 0, .35); }
-.pb-keys button:focus-visible { outline: 2px solid var(--ink-dark); outline-offset: -2px; border-radius: 50%; }
-.pb-shutter { width: 76px; height: 76px; margin: 6px 0 2px; border-radius: 50%; border: 0; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent;
-  background: radial-gradient(circle at 50% 38%, #ffffff 0 35%, #dfe2f6 75%, #c9cdee 100%);
-  box-shadow: 0 0 0 5px #eef0fa, 0 0 0 6px rgba(13, 20, 112, .4), 0 0 0 12px #d6d9ef, 0 0 0 13px rgba(13, 20, 112, .28), inset 0 -5px 6px rgba(13, 20, 112, .22), 0 5px 6px rgba(13, 20, 112, .32);
+.pb-keys button::before { content: ""; width: 20px; height: 20px; border-radius: 50%; background: var(--k);
+  box-shadow: inset 0 2px 1px rgba(255, 255, 255, .4), inset 0 -2px 2px rgba(0, 0, 0, .22); transition: transform .15s, box-shadow .15s; }
+.pb-keys button[aria-checked="true"]::before { transform: scale(1.12); box-shadow: 0 0 0 3px #fff, 0 0 0 4.5px var(--blue), inset 0 2px 2px rgba(0, 0, 0, .25); }
+.pb-keys button:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; border-radius: 50%; }
+.pb-shutter { width: 74px; height: 74px; border-radius: 50%; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  background: #fff; border: 2px solid var(--blue); box-shadow: inset 0 0 0 6px #fff, inset 0 0 0 40px var(--blue), 0 4px 0 color-mix(in srgb, var(--blue) 35%, transparent);
   transition: transform .08s, box-shadow .08s; }
-.pb-shutter:active:not(:disabled), .pb-shutter:disabled { transform: translateY(3px);
-  box-shadow: 0 0 0 5px #eef0fa, 0 0 0 6px rgba(13, 20, 112, .4), 0 0 0 12px #d6d9ef, 0 0 0 13px rgba(13, 20, 112, .28), inset 0 5px 7px rgba(13, 20, 112, .28), 0 1px 2px rgba(13, 20, 112, .3); }
-.pb-shutter:disabled { cursor: default; }
-.pb-shutter:focus-visible { outline: 3px solid var(--ink-dark); outline-offset: 16px; }
-.pb-ctl-go { padding-top: 6px; gap: 14px; }
-.pb-timer { display: grid; place-items: center; width: 72px; height: 50px; border-radius: 6px; background: #0b1060; color: #e8ebff;
-  font-family: Anton, Impact, sans-serif; font-size: 30px; line-height: 1;
-  box-shadow: inset 0 3px 5px rgba(0, 0, 0, .55), 0 0 0 3px #e6e9f6, 0 0 0 4px rgba(13, 20, 112, .3); }
-/* larger screens: everything in one row, a little roomier */
+.pb-shutter:hover:not(:disabled) { box-shadow: inset 0 0 0 7px #fff, inset 0 0 0 40px var(--blue), 0 5px 0 color-mix(in srgb, var(--blue) 35%, transparent); }
+.pb-shutter:active:not(:disabled), .pb-shutter:disabled { transform: translateY(3px); box-shadow: inset 0 0 0 6px #fff, inset 0 0 0 40px var(--blue), 0 1px 0 color-mix(in srgb, var(--blue) 35%, transparent); }
+.pb-shutter:disabled { cursor: default; opacity: .75; }
+.pb-shutter:focus-visible { outline: 2px solid var(--blue); outline-offset: 5px; }
 @media (min-width: 720px) {
-  .pb-top { height: 72px; }
-  .pb-panel { padding: 22px 28px 18px; }
-  .pb-keys { grid-template-columns: repeat(6, 42px); }
-  .pb-keys button { width: 42px; height: 42px; }
-  .pb-keys button::before { width: 24px; height: 24px; }
-  .pb-lbl { font-size: 13px; }
-  .pb-shutter { width: 84px; height: 84px; }
-  .pb-timer { width: 84px; height: 56px; font-size: 34px; }
+  .pb-keys { grid-template-columns: repeat(6, 40px); }
+  .pb-shutter { width: 82px; height: 82px; }
+  .pb-lbl { font-size: 19px; }
 }
-/* portrait phones: sit closer, so the housing runs off the screen edges and the glass fills the width */
 @media (max-width: 600px) and (orientation: portrait) {
   .pb-stage { padding-left: 0; padding-right: 0; display: flex; justify-content: center; align-items: center; }
-  .pb-unit { flex: none; }
-  .pb-unit { width: min(124vw, (100cqh - 4px) * 1000 / 712); }
-}
-@media (max-width: 360px) {
-  .pb-panel { padding: 14px 8px 12px; gap: 4px; }
-  .pb-keys { grid-template-columns: repeat(3, 36px); }
-  .pb-keys button { width: 36px; height: 40px; }
-  .pb-shutter { width: 64px; height: 64px; }
+  .pb-unit { flex: none; width: min(124vw, (100cqh - 4px) * 1000 / 712); }
 }
 
 /* the printed strip */

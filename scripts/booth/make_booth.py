@@ -487,7 +487,6 @@ if __name__ == "__main__":
     booth().save(os.path.join(OUT, "booth.webp"), quality=88, method=6)
     curtain().save(os.path.join(OUT, "curtain.webp"), quality=88, method=6)
     strip(0, scale=0.42).save(os.path.join(OUT, "strip.webp"), quality=88, method=6)
-    room().save(os.path.join(OUT, "room.webp"), quality=74, method=6)
     side_curtain().save(os.path.join(OUT, "drape.webp"), quality=78, method=6)
     unit().save(os.path.join(OUT, "unit.webp"), quality=80, method=6)
     print("done")
