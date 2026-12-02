@@ -23,7 +23,7 @@ export default function Resume() {
       <AiOverview stats={[["3", "resumes with one error, caught"], ["36", "tests in CI"], ["2 MB", "upload cap, nothing stored"]]}>
         <p className="case-lead">I built it while applying for graduate roles. AI is good at judgement, like whether a bullet is strong or matches the role, but it {marks("==let a simple factual error through==").nodes}.</p>
         <p className="case-lead">One of my resumes said “60% of 4 users”, which is 2.4 people. The error had been copied into three tailored versions before I caught it. So the tool never trusts the AI alone.</p>
-        <div className="ai-links"><a href="https://github.com/ramj0002/resume-review-agent" target="_blank" rel="noreferrer">code on GitHub ↗</a></div>
+        <div className="ai-links"><a href="https://github.com/ramj0002/resume-review-agent" target="_blank" rel="noreferrer">code on GitHub ↗︎</a></div>
       </AiOverview>
 
       <section id="checks" className="case-sec">

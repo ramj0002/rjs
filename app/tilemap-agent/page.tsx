@@ -31,8 +31,8 @@ export default function Tilemap() {
         <p className="case-lead">Letting an AI use a creative tool raises two questions: can it use the tool reliably, and is what it made any good?</p>
         <p className="case-lead">Claude builds platformer levels by calling five small tools, never by writing the map directly. A harness then checks each level: is there a start and an exit, can the player actually jump to the exit, and does it match what was asked for?</p>
         <div className="ai-links">
-          <a href="https://ramj0002.github.io/tilemap-agent/" target="_blank" rel="noreferrer">live viewer ↗</a>
-          <a href="https://github.com/ramj0002/tilemap-agent" target="_blank" rel="noreferrer">code on GitHub ↗</a>
+          <a href="https://ramj0002.github.io/tilemap-agent/" target="_blank" rel="noreferrer">live viewer ↗︎</a>
+          <a href="https://github.com/ramj0002/tilemap-agent" target="_blank" rel="noreferrer">code on GitHub ↗︎</a>
         </div>
       </AiOverview>
 

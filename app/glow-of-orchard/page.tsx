@@ -158,7 +158,7 @@ export default function GlowOfOrchard() {
         <div className="orch-patent">
           <p className="display orch-patent-no">{o.patent.number}</p>
           <p className="case-lead">{o.patent.text}</p>
-          <a className="orch-btn display" href={o.patent.link} target="_blank" rel="noreferrer">view the patent ↗</a>
+          <a className="orch-btn display" href={o.patent.link} target="_blank" rel="noreferrer">view the patent ↗︎</a>
         </div>
       </section>
 
