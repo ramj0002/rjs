@@ -761,6 +761,19 @@ html.pb-locked, html.pb-locked body { overflow: hidden; overscroll-behavior: non
 .pb-shotno { background: var(--pb); }
 @media (min-width: 720px) { .pb-ctl-go .pb-lbl { white-space: nowrap; } }
 
+/* the countdown ring on the shutter's collar, the number on its cap, and a pulse on each capture */
+.pb-ring { position: absolute; inset: -7px; width: calc(100% + 14px); height: calc(100% + 14px); transform: rotate(-90deg); pointer-events: none; overflow: visible; z-index: 1; }
+.pb-ring circle { fill: none; stroke-width: 5; }
+.pb-ring-track { stroke: color-mix(in srgb, var(--pb) 16%, transparent); }
+.pb-ring-fill { stroke: var(--pb); stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 100; animation: pb-ring linear forwards; }
+@keyframes pb-ring { to { stroke-dashoffset: 0; } }
+.pb-shutter-n { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; font-family: Anton, Impact, sans-serif; font-size: calc(var(--sz) * .36); line-height: 1; color: #fff; animation: pb-n .35s ease-out; pointer-events: none; }
+@keyframes pb-n { from { transform: scale(1.4); opacity: 0; } }
+.pb-pulse { position: absolute; inset: -7px; border-radius: 50%; border: 3px solid var(--pb); pointer-events: none; animation: pb-pulse .6s ease-out forwards; z-index: 0; }
+@keyframes pb-pulse { from { opacity: .9; transform: scale(1); } to { opacity: 0; transform: scale(1.6); } }
+.pb-shutter.busy, .pb-shutter:disabled.busy { opacity: 1; }
+.pb-shutter.busy::after { transform: translateY(1px) scale(.96); }
+
 /* the shutter: a knurled steel collar around a matte inked plunger */
 .pb-shutter { background: repeating-conic-gradient(from 0deg, #dfe1ec 0 4deg, #b7bacb 4deg 8deg); box-shadow: 0 0 0 1px color-mix(in srgb, var(--pb) 60%, #000), 0 0 0 4px #eceef6, 0 0 0 5px color-mix(in srgb, var(--pb) 35%, transparent), 0 3px 5px rgba(10, 14, 60, .3); }
 .pb-shutter::after { inset: 14%; background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--pb) 88%, #fff) 0, var(--pb) 60%, color-mix(in srgb, var(--pb) 80%, #000) 100%);

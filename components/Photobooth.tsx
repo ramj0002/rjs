@@ -14,6 +14,7 @@ const INKS = [
   { name: "red", ink: "#ff3333" },
 ];
 const SHOTS = 3;
+const COUNTDOWN = 3000; // ms per photo
 const FW = 480, FH = 360; // one photo on the strip (landscape; phones held upright take 360 x 480)
 // phones held upright get a tall viewfinder and tall photos
 const portrait = () => typeof window !== "undefined" && matchMedia("(max-width: 600px) and (orientation: portrait)").matches;
@@ -137,7 +138,7 @@ function flashPhoto(src: CanvasImageSource, sw: number, sh: number, out: CanvasR
 }
 
 // each photo gets its own border, in the chosen frame ink: Ram's scroll flourish in all four
-// corners, a run of hares across the top right, or a ring of little halftone hearts
+// corners, a run of hares across the top right, or a ring of cross-stitched hearts
 const ART: Record<string, HTMLImageElement | null> = { corner: null, hares: null };
 if (typeof window !== "undefined") {
   (["corner", "hares"] as const).forEach((k) => { const im = new Image(); im.src = `/photobooth/${k}.png`; im.onload = () => (ART[k] = im); });
@@ -149,7 +150,18 @@ const tinted = (im: HTMLImageElement, ink: string, w: number, h: number) => {
   g.globalCompositeOperation = "source-in"; g.fillStyle = ink; g.fillRect(0, 0, c.width, c.height);
   return c;
 };
-const HEART = ["01010", "11111", "01110", "00100"];
+// a cross-stitched heart: every square is one X
+const HEART = [
+  "01110001110",
+  "11111011111",
+  "11111111111",
+  "11111111111",
+  "01111111110",
+  "00111111100",
+  "00011111000",
+  "00001110000",
+  "00000100000",
+];
 function photoBorder(g: CanvasRenderingContext2D, w: number, h: number, ink: string, variant = 0) {
   const inset = w * 0.025;
   g.save();
@@ -164,13 +176,15 @@ function photoBorder(g: CanvasRenderingContext2D, w: number, h: number, ink: str
     const hw = w * 0.5, hh = hw * (ART.hares.height / ART.hares.width);
     g.drawImage(tinted(ART.hares, ink, hw, hh), w - inset - hw, inset * 1.2);
   } else if (v === 2) {
-    // halftone hearts round the edge
-    const c = w / 80, r = c * 0.36, hw = 5 * c, hh = 4 * c;
-    g.fillStyle = ink;
+    // a ring of cross-stitched hearts round the edge
+    const c = w / 150, k = c * 0.36, hw = HEART[0].length * c, hh = HEART.length * c;
+    g.strokeStyle = ink; g.lineWidth = c * 0.26; g.lineCap = "round";
     const heart = (x0: number, y0: number) => HEART.forEach((row, j) => [...row].forEach((ch, i) => {
-      if (ch === "1") { g.beginPath(); g.arc(x0 + i * c + c / 2, y0 + j * c + c / 2, r, 0, 6.283); g.fill(); }
+      if (ch !== "1") return;
+      const x = x0 + i * c + c / 2, y = y0 + j * c + c / 2;
+      g.beginPath(); g.moveTo(x - k, y - k); g.lineTo(x + k, y + k); g.moveTo(x - k, y + k); g.lineTo(x + k, y - k); g.stroke();
     }));
-    const nx = Math.floor((w - inset * 2) / (hw + c * 2.4)), ny = Math.floor((h - inset * 2 - hh * 2) / (hh + c * 3));
+    const nx = Math.max(2, Math.floor((w - inset * 2) / (hw + c * 3))), ny = Math.max(0, Math.floor((h - inset * 2 - hh * 2) / (hh + c * 3)));
     for (let i = 0; i < nx; i++) { const x = inset + i * ((w - inset * 2 - hw) / (nx - 1)); heart(x, inset); heart(x, h - inset - hh); }
     for (let j = 1; j <= ny; j++) { const y = inset + j * ((h - inset * 2 - hh) / (ny + 1)); heart(inset, y); heart(w - inset - hw, y); }
   }
@@ -231,6 +245,8 @@ export default function Photobooth() {
   const [strip, setStrip] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [zoom, setZoom] = useState(false);
+  const [ring, setRing] = useState<{ t0: number; n: number } | null>(null);
+  const [pulse, setPulse] = useState(0);
   const [ejecting, setEjecting] = useState(false);
   const [ej, setEj] = useState<{ dx: number; dy: number; s: number } | null>(null);
   const video = useRef<HTMLVideoElement>(null);
@@ -298,12 +314,25 @@ export default function Photobooth() {
 
   const start = async () => {
     if (busy.current) return; busy.current = true;
+    (navigator as Navigator & { vibrate?: (n: number) => boolean }).vibrate?.(12);
     shots.current = [];
     const v = video.current!;
     for (let i = 0; i < SHOTS; i++) {
       setShot(i + 1);
-      for (let n = 3; n >= 1; n--) { setCount(n); await new Promise((r) => setTimeout(r, 750)); }
-      setCount(null); setFlash(true);
+      // one clock for everything: the ring (a 3 s linear CSS animation started now), the numbers,
+      // and the capture when 3 s have passed
+      setRing({ t0: performance.now(), n: i });
+      await new Promise<void>((done) => {
+        const t0 = performance.now();
+        const tick = () => {
+          const e = performance.now() - t0;
+          if (e >= COUNTDOWN) { done(); return; }
+          setCount(3 - Math.floor(e / 1000));
+          requestAnimationFrame(tick);
+        };
+        tick();
+      });
+      setCount(null); setRing(null); setFlash(true); setPulse((p) => p + 1);
       const [pw, ph] = portrait() ? [360, Math.round(360 * tallRatio(preview.current))] : [FW, FH];
       const c = document.createElement("canvas"); c.width = pw; c.height = ph;
       const cg = c.getContext("2d", { willReadFrequently: true })!;
@@ -424,7 +453,15 @@ export default function Photobooth() {
               <span className="pb-val">{ink.name}</span>
             </div>
             <div className="pb-ctl pb-ctl-go">
-              <button className="pb-shutter" onClick={start} disabled={shot > 0 || stage !== "inside"} aria-label="Start: take 3 photos" />
+              <button className={`pb-shutter${shot > 0 ? " busy" : ""}`} onClick={start} disabled={shot > 0 || stage !== "inside"} aria-label="Start: take 3 photos">
+                {/* the countdown runs round the collar, clockwise, once per photo */}
+                <svg className="pb-ring" viewBox="0 0 100 100" aria-hidden>
+                  <circle className="pb-ring-track" cx="50" cy="50" r="46" pathLength={100} />
+                  {ring && <circle key={ring.n} className="pb-ring-fill" cx="50" cy="50" r="46" pathLength={100} style={{ animationDuration: `${COUNTDOWN}ms` }} />}
+                </svg>
+                {count !== null && <span key={`n${count}`} className="pb-shutter-n">{count}</span>}
+                {pulse > 0 && <span key={`p${pulse}`} className="pb-pulse" aria-hidden />}
+              </button>
               <span className="pb-lbl">{shot > 0 ? "smile!" : "take 3 photos"}</span>
             </div>
           </div>
