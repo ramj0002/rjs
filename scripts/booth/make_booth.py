@@ -219,7 +219,7 @@ DOOR = (720, 1196, 430)  # x0, x1, top (rail sits on it)
 CUR_W, CUR_H = 380, 840
 
 
-def booth():
+def booth(with_strips=True):
     tone, line = blank(), blank()
     yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
     BX1, BY0, BY1 = FX1 + DX, FY0 - DY, FY1 - DY
@@ -286,9 +286,10 @@ def booth():
     tone = put(tone, win, inset)
     line = np.maximum(line, edge(win_o, 5))
     # instruction plate
-    plate = mask_rrect(316, 774, 530, 834, 8)
-    tone = put(tone, plate, 0.16)
-    tone = put(tone, text_mask("3 PHOTOS · 1 STRIP", 28, 423, 805, spacing=2), 0.95)
+    # (its words are set in the page, in clean type)
+    plate = mask_rrect(286, 772, 560, 838, 10)
+    tone = put(tone, plate, 0.08)
+    line = np.maximum(line, edge(plate, 4))
     # dispensing slot
     SLX0, SLX1, SLY = 330, 516, 888
     bez = mask_rrect(SLX0 - 20, SLY - 28, SLX1 + 20, SLY + 26, 16)
@@ -310,6 +311,8 @@ def booth():
     img = to_rgba([t_ink, l_ink])
 
     # sample strips in the window, one row, pinned at slight angles
+    if not with_strips:
+        return img
     for k in range(4):
         st = strip(k, scale=0.17).convert("RGBA").rotate([-3, 2.5, -1.5, 3.5][k], expand=True, resample=Image.BICUBIC)
         img.alpha_composite(st, (int(WX0 + 14 + k * 110), int(WY0 + 22 + (k % 2) * 8)))
@@ -482,11 +485,34 @@ def unit():
     return Image.fromarray(np.dstack([np.clip(rgb / np.maximum(A[..., None], 1e-3), 0, 255), A * 255]).astype(np.uint8), "RGBA")
 
 
+def ink_mask(img):
+    """Ink coverage of a riso image as an alpha mask, so the page can print it in any colour."""
+    im = img.convert("RGBA")
+    bg = Image.new("RGBA", im.size, (255, 255, 255, 255)); bg.alpha_composite(im)
+    g = np.asarray(bg, np.float32)[..., 1]
+    cov = np.clip((255 - g) / (255 - BLUE[1]), 0, 1)
+    return Image.fromarray(np.dstack([np.zeros_like(cov)] * 3 + [cov * 255]).astype(np.uint8), "RGBA")
+
+
+def strips_only():
+    """Just the four sample strips, placed where they sit in the booth window."""
+    img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    WX0, WY0 = 196, 410
+    for k in range(4):
+        st = strip(k, scale=0.17).convert("RGBA").rotate([-3, 2.5, -1.5, 3.5][k], expand=True, resample=Image.BICUBIC)
+        img.alpha_composite(st, (int(WX0 + 14 + k * 110), int(WY0 + 22 + (k % 2) * 8)))
+    return img
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    booth().save(os.path.join(OUT, "booth.webp"), quality=88, method=6)
-    curtain().save(os.path.join(OUT, "curtain.webp"), quality=88, method=6)
+    b = booth(with_strips=False)
+    ink_mask(b).save(os.path.join(OUT, "booth-ink.webp"), quality=86, method=6)
+    strips_only().save(os.path.join(OUT, "booth-strips.webp"), quality=88, method=6)
+    c = curtain()
+    c.save(os.path.join(OUT, "curtain.webp"), quality=88, method=6)  # its shape is the opaque cloth
+    ink_mask(c).save(os.path.join(OUT, "curtain-ink.webp"), quality=86, method=6)
     strip(0, scale=0.42).save(os.path.join(OUT, "strip.webp"), quality=88, method=6)
-    side_curtain().save(os.path.join(OUT, "drape.webp"), quality=78, method=6)
-    unit().save(os.path.join(OUT, "unit.webp"), quality=80, method=6)
+    ink_mask(side_curtain()).save(os.path.join(OUT, "drape-ink.webp"), quality=80, method=6)
+    ink_mask(unit()).save(os.path.join(OUT, "unit-ink.webp"), quality=80, method=6)
     print("done")

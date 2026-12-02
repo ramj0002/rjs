@@ -14,7 +14,14 @@ const INKS = [
   { name: "red", ink: "#ff3333" },
 ];
 const SHOTS = 3;
-const FW = 480, FH = 360; // one photo on the strip
+const FW = 480, FH = 360; // one photo on the strip (landscape; phones held upright take 360 x 480)
+// phones held upright get a tall viewfinder and tall photos
+const portrait = () => typeof window !== "undefined" && matchMedia("(max-width: 600px) and (orientation: portrait)").matches;
+// on phones the viewfinder takes whatever height is free; photos match its shape (between 3:4 and about 1:2)
+const tallRatio = (el: Element | null) => {
+  const r = el?.getBoundingClientRect();
+  return r && r.width ? Math.min(2.2, Math.max(4 / 3, r.height / r.width)) : 4 / 3;
+};
 const PAPER = [255, 251, 240];
 const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 
@@ -91,7 +98,7 @@ function photoBorder(g: CanvasRenderingContext2D, w: number, h: number, ink: str
   g.shadowColor = "rgba(255,251,240,.75)"; g.shadowBlur = Math.max(1, w / 300);
   const v = variant % 3;
   if (v === 0 && ART.corner) {
-    const ch = h * 0.6, cw = ch * (ART.corner.width / ART.corner.height), t = tinted(ART.corner, ink, cw, ch);
+    const ch = Math.min(h * 0.6, w * 0.46 * (ART.corner.height / ART.corner.width)), cw = ch * (ART.corner.width / ART.corner.height), t = tinted(ART.corner, ink, cw, ch);
     ([[1, 1], [-1, 1], [1, -1], [-1, -1]] as const).forEach(([sx, sy]) => {
       g.save(); g.translate(sx > 0 ? inset : w - inset, sy > 0 ? inset : h - inset); g.scale(sx, sy); g.drawImage(t, 0, 0); g.restore();
     });
@@ -126,6 +133,7 @@ function flowerPath(g: CanvasRenderingContext2D, cx: number, cy: number, s: numb
 function makeStrip(frames: HTMLCanvasElement[], ink: string) {
   const pad = 44, gap = 26, foot = 130;
   const c = document.createElement("canvas");
+  const FW = frames[0].width, FH = frames[0].height;
   c.width = FW + pad * 2; c.height = pad + frames.length * FH + (frames.length - 1) * gap + foot;
   const g = c.getContext("2d")!;
   g.fillStyle = "#fffbf0"; g.fillRect(0, 0, c.width, c.height);
@@ -153,7 +161,7 @@ function makeStrip(frames: HTMLCanvasElement[], ink: string) {
 
 type Stage = "outside" | "entering" | "inside" | "leaving" | "printing";
 
-// the dispensing slot on the riso artwork (booth.webp is 1600 x 1400)
+// the dispensing slot on the riso artwork (booth-ink.webp is 1600 x 1400)
 const SLOT = { x: 423 / 1600, y: 895 / 1400 };
 
 export default function Photobooth() {
@@ -214,8 +222,9 @@ export default function Photobooth() {
     const v = video.current!, c = preview.current!;
     v.srcObject = stream.current; v.play().catch(() => {});
     const g = c.getContext("2d", { willReadFrequently: true })!; let raf = 0;
-    c.width = 640; c.height = 480;
     const draw = () => {
+      const want = portrait() ? [480, Math.round(480 * tallRatio(c))] : [640, 480];
+      if (c.width !== want[0] || c.height !== want[1]) { c.width = want[0]; c.height = want[1]; }
       if (v.videoWidth) { flashPhoto(v, v.videoWidth, v.videoHeight, g, c.width, c.height); photoBorder(g, c.width, c.height, inkRef.current.ink, Math.max(0, shotRef.current - 1)); }
       raf = requestAnimationFrame(draw);
     };
@@ -233,9 +242,10 @@ export default function Photobooth() {
       setShot(i + 1);
       for (let n = 3; n >= 1; n--) { setCount(n); await new Promise((r) => setTimeout(r, 750)); }
       setCount(null); setFlash(true);
-      const c = document.createElement("canvas"); c.width = FW; c.height = FH;
+      const [pw, ph] = portrait() ? [360, Math.round(360 * tallRatio(preview.current))] : [FW, FH];
+      const c = document.createElement("canvas"); c.width = pw; c.height = ph;
       const cg = c.getContext("2d", { willReadFrequently: true })!;
-      flashPhoto(v, v.videoWidth, v.videoHeight, cg, FW, FH); photoBorder(cg, FW, FH, inkRef.current.ink, i);
+      flashPhoto(v, v.videoWidth, v.videoHeight, cg, pw, ph); photoBorder(cg, pw, ph, inkRef.current.ink, i);
       shots.current.push(c);
       await new Promise((r) => setTimeout(r, 180)); setFlash(false);
       await new Promise((r) => setTimeout(r, 500));
@@ -257,22 +267,48 @@ export default function Photobooth() {
   };
 
   const again = () => { setStrip(null); setZoom(false); enter(); };
-  const save = () => {
+  // phones: the share sheet (Save Image puts it in Photos); elsewhere, a normal download
+  const save = async () => {
     if (!strip) return;
-    const a = document.createElement("a"); a.href = strip; a.download = `ramjeetsingh-photobooth-${Date.now()}.png`; a.click();
+    const name = `ramjeetsingh-photobooth-${Date.now()}.png`;
+    const blob = await (await fetch(strip)).blob();
+    const file = new File([blob], name, { type: "image/png" });
+    const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
+    if (nav.canShare?.({ files: [file] }) && matchMedia("(pointer: coarse)").matches) {
+      try { await navigator.share({ files: [file], title: "my photo strip" }); return; } catch (e) { if ((e as Error).name === "AbortError") return; }
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a"); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
   };
+
 
   const showBooth = stage === "outside" || stage === "entering" || stage === "leaving" || (stage === "printing" && ejecting);
   const showInside = stage === "inside" || stage === "entering" || stage === "leaving";
 
   return (
-    <div className={`pb pb-${stage}`}>
+    <div className={`pb pb-${stage}`} style={{ ["--pb" as string]: ink.ink }}>
+      {/* fabric ripple for the curtains: slow, drifting noise bends the cloth */}
+      <svg width="0" height="0" style={{ position: "absolute" }} aria-hidden>
+        <filter id="pb-flow" x="-5%" y="0" width="110%" height="100%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.006 0.018" numOctaves="2" seed="4">
+            <animate attributeName="baseFrequency" dur="9s" values="0.006 0.018;0.008 0.013;0.005 0.02;0.006 0.018" repeatCount="indefinite" />
+          </feTurbulence>
+          <feDisplacementMap in="SourceGraphic" scale="14" xChannelSelector="R" yChannelSelector="G" />
+        </filter>
+      </svg>
       {showBooth && (
         <div className={`pb-booth${stage === "printing" ? " pb-ghost" : ""}`} ref={boothRef}>
+          {/* the riso art is printed in the chosen ink: each picture is an ink mask filled with it */}
+          <span className="pb-ink pb-body" style={{ ["--m" as string]: "url(/photobooth/booth-ink.webp)" }} />
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className="pb-body" src="/photobooth/booth.webp" alt="" draggable={false} />
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className="pb-curtain" src="/photobooth/curtain.webp" alt="" draggable={false} />
+          <img className="pb-body" src="/photobooth/booth-strips.webp" alt="" draggable={false} />
+          <span className="pb-plate">3 photos · 1 strip</span>
+          <span className="pb-curtain">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img className="pb-cloth" src="/photobooth/curtain.webp" alt="" draggable={false} />
+            <span className="pb-ink" style={{ ["--m" as string]: "url(/photobooth/curtain-ink.webp)" }} />
+          </span>
           {/* a sample strip slowly feeds out of the dispensing slot */}
           {stage === "outside" && (
             <div className="pb-feed" aria-hidden>
@@ -280,25 +316,22 @@ export default function Photobooth() {
               <img src="/photobooth/strip.webp" alt="" draggable={false} />
             </div>
           )}
-          {stage === "outside" && <button className="pb-enter" onClick={enter}>step inside</button>}
+          {stage === "outside" && <button className="pb-enter" onClick={enter}>come in!</button>}
         </div>
       )}
 
       {showInside && (
         <div className="pb-in" role="dialog" aria-modal="true" aria-label="Inside the photobooth"
           onKeyDown={(e) => e.key === "Escape" && leave()} tabIndex={-1} ref={(el) => { if (el && stage === "inside" && !el.contains(document.activeElement)) el.focus(); }}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className="pb-drape pb-drape-l" src="/photobooth/drape.webp" alt="" draggable={false} />
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className="pb-drape pb-drape-r" src="/photobooth/drape.webp" alt="" draggable={false} />
+          <span className="pb-ink pb-drape pb-drape-l" style={{ ["--m" as string]: "url(/photobooth/drape-ink.webp)" }} />
+          <span className="pb-ink pb-drape pb-drape-r" style={{ ["--m" as string]: "url(/photobooth/drape-ink.webp)" }} />
           <div className="pb-top">
             <button className="pb-out" onClick={leave} disabled={shot > 0}><span aria-hidden>←</span> step out</button>
           </div>
           <div className="pb-stage">
             <div className="pb-unit">
               <canvas ref={preview} className="pb-live" aria-label="Your camera, through the booth's lens" />
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img className="pb-unit-img" src="/photobooth/unit.webp" alt="" draggable={false} />
+              <span className="pb-ink pb-unit-img" style={{ ["--m" as string]: "url(/photobooth/unit-ink.webp)" }} />
               <video ref={video} playsInline muted className="pb-video" />
               {/* the countdown shows on the screen itself */}
               {count !== null && <span key={`${shot}-${count}`} className="pb-count display" aria-live="assertive">{count}</span>}
@@ -317,7 +350,7 @@ export default function Photobooth() {
             </div>
             <div className="pb-ctl pb-ctl-go">
               <button className="pb-shutter" onClick={start} disabled={shot > 0 || stage !== "inside"} aria-label="Start: take 3 photos" />
-              <span className="pb-lbl">{shot > 0 ? "smile!" : "press to take 3 photos"}</span>
+              <span className="pb-lbl">{shot > 0 ? "smile!" : "take 3 photos"}</span>
             </div>
           </div>
           {flash && <span className="pb-flash" />}
@@ -332,7 +365,7 @@ export default function Photobooth() {
               style={ej ? { ["--dx" as string]: `${ej.dx}px`, ["--dy" as string]: `${ej.dy}px`, ["--s" as string]: ej.s } : undefined} />
           </button>
           <div className={`pb-after${ejecting ? " later" : ""}`}>
-            <button className="pb-go" onClick={save}>download strip</button>
+            <button className="pb-go" onClick={save}>save strip</button>
             <button className="pb-leave" onClick={again}>take another</button>
           </div>
         </div>
