@@ -4,7 +4,7 @@ import SiteFooter from "@/components/SiteFooter";
 import { og } from "@/lib/meta";
 import { site } from "@/content/site";
 
-export const metadata: Metadata = og({ title: `photobooth — ${site.title}`, description: "Step into a tiny online photobooth: three photos, printed as a cross-stitch strip." });
+export const metadata: Metadata = og({ title: `photobooth — ${site.title}`, description: "Step into a tiny online photobooth: three photos, printed as a risograph strip." });
 
 export default function Page() {
   return (
