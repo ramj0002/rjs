@@ -278,7 +278,12 @@ export default function Photobooth() {
     setStage("entering");
     const walk = new Promise((r) => setTimeout(r, reduced() ? 0 : 1500));
     try {
-      const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false });
+      // ask for the camera in the same shape as the screen: an upright phone gets an upright picture,
+      // so the tall viewfinder isn't cropped out of a landscape one (that looked zoomed in and soft)
+      const up = portrait();
+      const s = await navigator.mediaDevices.getUserMedia({ video: up
+        ? { facingMode: "user", width: { ideal: 1080 }, height: { ideal: 1920 }, aspectRatio: { ideal: 9 / 16 } }
+        : { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false });
       stream.current = s;
       await walk;
       setStage("inside");
