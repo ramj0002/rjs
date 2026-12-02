@@ -37,18 +37,40 @@ const CURVE = (() => {
   }
   return lut;
 })();
-function flashPhoto(src: CanvasImageSource, sw: number, sh: number, out: CanvasRenderingContext2D, ow: number, oh: number, mirror = true) {
+export type Look = "original" | "after hours" | "noir" | "2004" | "daydream" | "blueprint";
+export const LOOKS: { id: Look; name: string }[] = [
+  { id: "original", name: "Original" }, { id: "after hours", name: "After Hours" }, { id: "noir", name: "Noir" },
+  { id: "2004", name: "2004" }, { id: "daydream", name: "Daydream" }, { id: "blueprint", name: "Blueprint" },
+];
+const clamp = (v: number) => (v < 0 ? 0 : v > 255 ? 255 : v);
+const smooth = (x: number) => x * x * (3 - 2 * x);
+const CUR_NOIR = Uint8ClampedArray.from({ length: 256 }, (_, v) => { const x = Math.max(0, (v / 255 - 0.1) / 0.85); return Math.min(1, smooth(Math.min(1, x)) * 1.04) * 255; });
+
+/* Six looks, all applied the same way to the live view, the photos and the strip.
+   Original: the camera, just exposed well.
+   After Hours: late-90s direct flash (hot centre, crushed blacks, warm skin, cool shadows, grain).
+   Noir: hard black and white, deep shadows, heavy grain, a dark vignette.
+   2004: an early compact digital: cool cast, lifted blacks, soft low-res pixels, an orange date stamp.
+   Daydream: soft pastel film, low contrast, a pink-warm haze and a glow round the highlights.
+   Blueprint: a cyanotype, Prussian blue into paper white with a fine print grain. */
+function flashPhoto(src: CanvasImageSource, sw: number, sh: number, out: CanvasRenderingContext2D, ow: number, oh: number, mirror = true, look: Look = "after hours") {
   if (!sw || !sh || !ow || !oh) return;
   const ar = ow / oh, sar = sw / sh;
   let cw = sw, ch = sh;
   if (sar > ar) cw = sh * ar; else ch = sw / ar;
   const cx = (sw - cw) / 2, cy = (sh - ch) / 2;
   out.save();
+  out.imageSmoothingEnabled = true;
   if (mirror) { out.translate(ow, 0); out.scale(-1, 1); }
-  out.drawImage(src, cx, cy, cw, ch, 0, 0, ow, oh);
+  if (look === "2004") {
+    // a 0.3-megapixel sensor: draw small, then blow it back up
+    const t = document.createElement("canvas"); t.width = Math.max(1, Math.round(ow / 3)); t.height = Math.max(1, Math.round(oh / 3));
+    t.getContext("2d")!.drawImage(src, cx, cy, cw, ch, 0, 0, t.width, t.height);
+    out.imageSmoothingEnabled = false; out.drawImage(t, 0, 0, ow, oh);
+  } else out.drawImage(src, cx, cy, cw, ch, 0, 0, ow, oh);
   out.restore();
   const img = out.getImageData(0, 0, ow, oh), d = img.data;
-  // auto exposure: bring the brightest 3% up to near white, so the flash always "fires"
+  // auto exposure from the histogram
   const hist = new Uint32Array(256); let n = 0;
   for (let i = 0; i < d.length; i += 4 * 5) { hist[(d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11) | 0]++; n++; }
   let acc = 0, hi = 255, lo = 0;
@@ -59,23 +81,59 @@ function flashPhoto(src: CanvasImageSource, sw: number, sh: number, out: CanvasR
     const dy = y / oh - 0.45;
     for (let x = 0; x < ow; x++) {
       const i = (y * ow + x) * 4, dx = x / ow - 0.5, r2 = dx * dx * 1.3 + dy * dy;
-      const fl = 1.18 - 1.25 * r2; // flash falloff: hot centre, dark edges
-      let r = (d[i] - lo) * gain * fl, g = (d[i + 1] - lo) * gain * fl, b = (d[i + 2] - lo) * gain * fl;
-      const l = (r * 0.3 + g * 0.59 + b * 0.11) / 255;
-      // selective saturation: keep warm (skin) and blue (sky) hues, mute the rest
-      const warm = r > g && g > b, blue = b > r && b > g;
-      const sat = warm ? 1.05 : blue ? 1.08 : 0.72, gray = l * 255;
-      r = gray + (r - gray) * sat; g = gray + (g - gray) * sat; b = gray + (b - gray) * sat;
-      // split tone: warm highlights, cool shadows
-      const hw = l * l, sw2 = (1 - l) * (1 - l);
-      r += 16 * hw - 6 * sw2; g += 5 * hw - 1 * sw2; b += -12 * hw + 12 * sw2;
-      const gr = (Math.random() - 0.5) * 26 * (0.6 + 0.4 * (1 - l));
-      d[i] = CURVE[Math.max(0, Math.min(255, r + gr)) | 0];
-      d[i + 1] = CURVE[Math.max(0, Math.min(255, g + gr)) | 0];
-      d[i + 2] = CURVE[Math.max(0, Math.min(255, b + gr * 1.1)) | 0];
+      let r = d[i], g = d[i + 1], b = d[i + 2];
+      if (look === "original") {
+        const k = 230 / Math.max(80, hi - lo);
+        d[i] = clamp((r - lo * 0.6) * k); d[i + 1] = clamp((g - lo * 0.6) * k); d[i + 2] = clamp((b - lo * 0.6) * k);
+        continue;
+      }
+      if (look === "after hours") {
+        const fl = 1.18 - 1.25 * r2;
+        r = (r - lo) * gain * fl; g = (g - lo) * gain * fl; b = (b - lo) * gain * fl;
+        const l = (r * 0.3 + g * 0.59 + b * 0.11) / 255;
+        const warm = r > g && g > b, blue = b > r && b > g;
+        const sat = warm ? 1.05 : blue ? 1.08 : 0.72, gray = l * 255;
+        r = gray + (r - gray) * sat; g = gray + (g - gray) * sat; b = gray + (b - gray) * sat;
+        const hw = l * l, sw2 = (1 - l) * (1 - l);
+        r += 16 * hw - 6 * sw2; g += 5 * hw - 1 * sw2; b += -12 * hw + 12 * sw2;
+        const gr = (Math.random() - 0.5) * 26 * (0.6 + 0.4 * (1 - l));
+        d[i] = CURVE[clamp(r + gr) | 0]; d[i + 1] = CURVE[clamp(g + gr) | 0]; d[i + 2] = CURVE[clamp(b + gr * 1.1) | 0];
+        continue;
+      }
+      const L = ((r * 0.3 + g * 0.59 + b * 0.11) - lo) * gain;
+      if (look === "noir") {
+        const v = clamp(L * (1.05 - 0.9 * r2) + (Math.random() - 0.5) * 46);
+        const o = CUR_NOIR[v | 0]; d[i] = d[i + 1] = d[i + 2] = o;
+      } else if (look === "2004") {
+        const k = gain * 0.92;
+        r = 22 + (r - lo) * k * 0.94; g = 24 + (g - lo) * k * 1.0; b = 30 + (b - lo) * k * 1.06;
+        const gray = (r + g + b) / 3; r = gray + (r - gray) * 0.8; g = gray + (g - gray) * 0.8; b = gray + (b - gray) * 0.8;
+        const nz = (Math.random() - 0.5) * 14;
+        d[i] = clamp(r + nz); d[i + 1] = clamp(g + nz); d[i + 2] = clamp(b + nz * 1.4);
+      } else if (look === "daydream") {
+        const k = gain * 0.78;
+        r = 52 + (r - lo) * k; g = 44 + (g - lo) * k * 0.97; b = 50 + (b - lo) * k * 0.98;
+        const gray = (r + g + b) / 3; r = gray + (r - gray) * 0.7 + 10; g = gray + (g - gray) * 0.7; b = gray + (b - gray) * 0.7 + 6;
+        const nz = (Math.random() - 0.5) * 10;
+        d[i] = clamp(r + nz); d[i + 1] = clamp(g + nz); d[i + 2] = clamp(b + nz);
+      } else { // blueprint
+        const t = smooth(Math.min(1, Math.max(0, L / 255 * (1.05 - 0.5 * r2) + (Math.random() - 0.5) * 0.12)));
+        d[i] = 16 + (238 - 16) * t; d[i + 1] = 46 + (240 - 46) * t; d[i + 2] = 112 + (236 - 112) * t;
+      }
     }
   }
   out.putImageData(img, 0, 0);
+  if (look === "daydream") { // a soft glow round the highlights
+    out.save(); out.globalCompositeOperation = "screen"; out.globalAlpha = 0.45; out.filter = `blur(${Math.max(2, ow / 60)}px)`;
+    out.drawImage(out.canvas, 0, 0, out.canvas.width, out.canvas.height, 0, 0, ow, oh); out.restore();
+  }
+  if (look === "2004") { // the date stamp
+    const f = Math.max(9, ow / 22), dt = new Date();
+    const stamp = `'${String(dt.getFullYear()).slice(2)} ${String(dt.getMonth() + 1).padStart(2, " ")} ${String(dt.getDate()).padStart(2, " ")}`;
+    out.save(); out.font = `bold ${f}px ui-monospace, Menlo, monospace`; out.textAlign = "right"; out.textBaseline = "bottom";
+    out.fillStyle = "rgba(255, 140, 40, .92)"; out.shadowColor = "rgba(255, 110, 0, .8)"; out.shadowBlur = f / 4;
+    out.fillText(stamp, ow - f * 0.9, oh - f * 0.7); out.restore();
+  }
 }
 
 // each photo gets its own border, in the chosen frame ink: Ram's scroll flourish in all four
@@ -180,6 +238,9 @@ export default function Photobooth() {
   const stream = useRef<MediaStream | null>(null);
   const shots = useRef<HTMLCanvasElement[]>([]);
   const inkRef = useRef(ink); inkRef.current = ink;
+  const [look, setLook] = useState<Look>("after hours");
+  const lookRef = useRef(look); lookRef.current = look;
+  const thumbs = useRef<(HTMLCanvasElement | null)[]>([]);
   const shotRef = useRef(shot); shotRef.current = shot;
   const busy = useRef(false);
   const boothRef = useRef<HTMLDivElement>(null);
@@ -221,11 +282,12 @@ export default function Photobooth() {
     if (stage !== "inside") return;
     const v = video.current!, c = preview.current!;
     v.srcObject = stream.current; v.play().catch(() => {});
-    const g = c.getContext("2d", { willReadFrequently: true })!; let raf = 0;
+    const g = c.getContext("2d", { willReadFrequently: true })!; let raf = 0, tick = 0;
     const draw = () => {
       const want = portrait() ? [480, Math.round(480 * tallRatio(c))] : [640, 480];
       if (c.width !== want[0] || c.height !== want[1]) { c.width = want[0]; c.height = want[1]; }
-      if (v.videoWidth) { flashPhoto(v, v.videoWidth, v.videoHeight, g, c.width, c.height); photoBorder(g, c.width, c.height, inkRef.current.ink, Math.max(0, shotRef.current - 1)); }
+      if (v.videoWidth && ++tick % 8 === 1) thumbs.current.forEach((t, k) => { if (t) flashPhoto(v, v.videoWidth, v.videoHeight, t.getContext("2d", { willReadFrequently: true })!, t.width, t.height, true, LOOKS[k].id); });
+      if (v.videoWidth) { flashPhoto(v, v.videoWidth, v.videoHeight, g, c.width, c.height, true, lookRef.current); photoBorder(g, c.width, c.height, inkRef.current.ink, Math.max(0, shotRef.current - 1)); }
       raf = requestAnimationFrame(draw);
     };
     raf = requestAnimationFrame(draw);
@@ -245,7 +307,7 @@ export default function Photobooth() {
       const [pw, ph] = portrait() ? [360, Math.round(360 * tallRatio(preview.current))] : [FW, FH];
       const c = document.createElement("canvas"); c.width = pw; c.height = ph;
       const cg = c.getContext("2d", { willReadFrequently: true })!;
-      flashPhoto(v, v.videoWidth, v.videoHeight, cg, pw, ph); photoBorder(cg, pw, ph, inkRef.current.ink, i);
+      flashPhoto(v, v.videoWidth, v.videoHeight, cg, pw, ph, true, lookRef.current); photoBorder(cg, pw, ph, inkRef.current.ink, i);
       shots.current.push(c);
       await new Promise((r) => setTimeout(r, 180)); setFlash(false);
       await new Promise((r) => setTimeout(r, 500));
@@ -339,6 +401,17 @@ export default function Photobooth() {
             </div>
           </div>
           <div className="pb-panel">
+            <div className="pb-ctl pb-ctl-look">
+              <span className="pb-lbl" id="pb-look-lbl">film</span>
+              <div className="pb-looks" role="radiogroup" aria-labelledby="pb-look-lbl">
+                {LOOKS.map((l, k) => (
+                  <button key={l.id} role="radio" aria-checked={look === l.id} onClick={() => setLook(l.id)} disabled={shot > 0}>
+                    <canvas ref={(el) => { thumbs.current[k] = el; }} width={72} height={54} aria-hidden />
+                    <span>{l.name}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
             <div className="pb-ctl pb-ctl-ink">
               <span className="pb-lbl" id="pb-ink-lbl">frame colour</span>
               <div className="pb-keys" role="radiogroup" aria-labelledby="pb-ink-lbl">
