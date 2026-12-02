@@ -8,7 +8,7 @@ export default function Nav() {
   const onHome = path === "/" || path === "";
   const onAbout = path?.startsWith("/about");
   const onBooth = path?.startsWith("/photobooth");
-  // On the home page, work and the flower glide back to the top instead of reloading.
+  // On the home page, work glides back to the top instead of reloading.
   const toTop = (e: React.MouseEvent) => {
     if (!onHome) return;
     e.preventDefault();
@@ -17,9 +17,7 @@ export default function Nav() {
   return (
     <nav className="nav">
       <Link href="/" className={onHome ? "active" : ""} onClick={toTop}>work</Link>
-      <Link href="/" aria-label="home" className="nav-flower" onClick={toTop}>
-        <Flower size={26} />
-      </Link>
+      <span className="nav-flower" aria-hidden><Flower size={26} /></span>
       <Link href="/about/" className={onAbout ? "active" : ""}>about me</Link>
       <span className="nav-flower" aria-hidden><Flower size={26} /></span>
       <Link href="/photobooth/" className={onBooth ? "active" : ""}>photobooth</Link>
