@@ -18,11 +18,7 @@ const COUNTDOWN = 3000; // ms per photo
 const FW = 480, FH = 360; // one photo on the strip (landscape; phones held upright take 360 x 480)
 // phones held upright get a tall viewfinder and tall photos
 const portrait = () => typeof window !== "undefined" && matchMedia("(max-width: 600px) and (orientation: portrait)").matches;
-// any phone, upright or sideways: the viewfinder follows the camera's own shape
-const phone = () => typeof window !== "undefined" && matchMedia("(max-width: 600px) and (orientation: portrait), (orientation: landscape) and (max-height: 500px)").matches;
-// on phones the viewfinder takes the camera's own shape (set from the live feed), so the preview,
-// the photos and the strip all show the camera's full view with nothing cropped or zoomed
-const feedRatio = (v: HTMLVideoElement | null) => (v && v.videoWidth ? v.videoHeight / v.videoWidth : 4 / 3);
+// upright phones: a 3:4 portrait viewfinder; everything else: 4:3 landscape. Preview and photos match.
 const PAPER = [255, 251, 240];
 const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 
@@ -295,11 +291,11 @@ export default function Photobooth() {
     setStage("entering");
     const walk = new Promise((r) => setTimeout(r, reduced() ? 0 : 1500));
     try {
-      // ask for the camera in the same shape as the screen: an upright phone gets an upright picture,
-      // so the tall viewfinder isn't cropped out of a landscape one (that looked zoomed in and soft)
+      // an upright phone asks for a 3:4 portrait picture: the front sensor is natively 4:3, so this is
+      // its full field of view (9:16 would be a crop, and a landscape feed would be cropped again)
       const up = portrait();
       const s = await navigator.mediaDevices.getUserMedia({ video: up
-        ? { facingMode: "user", width: { ideal: 1080 }, height: { ideal: 1920 }, aspectRatio: { ideal: 9 / 16 } }
+        ? { facingMode: "user", width: { ideal: 960 }, height: { ideal: 1280 }, aspectRatio: { ideal: 3 / 4 } }
         : { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false });
       stream.current = s;
       await walk;
@@ -322,8 +318,7 @@ export default function Photobooth() {
     v.srcObject = stream.current; v.play().catch(() => {});
     const g = c.getContext("2d", { willReadFrequently: true })!; let raf = 0, tick = 0;
     const draw = () => {
-      const want = phone() ? [640, Math.round(640 * feedRatio(v))] : [640, 480];
-      if (v.videoWidth) unitRef.current?.style.setProperty("--ar", `${v.videoWidth} / ${v.videoHeight}`);
+      const want = portrait() ? [480, 640] : [640, 480];
       if (c.width !== want[0] || c.height !== want[1]) { c.width = want[0]; c.height = want[1]; }
       if (v.videoWidth && ++tick % 8 === 1) thumbs.current.forEach((t, k) => { if (t) flashPhoto(v, v.videoWidth, v.videoHeight, t.getContext("2d", { willReadFrequently: true })!, t.width, t.height, true, LOOKS[k].id); });
       if (v.videoWidth) { flashPhoto(v, v.videoWidth, v.videoHeight, g, c.width, c.height, true, lookRef.current); photoBorder(g, c.width, c.height, inkRef.current.ink, Math.max(0, shotRef.current - 1)); }
@@ -356,7 +351,7 @@ export default function Photobooth() {
         tick();
       });
       setCount(null); setRing(null); setFlash(true); setPulse((p) => p + 1);
-      const [pw, ph] = phone() ? (feedRatio(v) > 1 ? [360, Math.round(360 * feedRatio(v))] : [FW, Math.round(FW * feedRatio(v))]) : [FW, FH];
+      const [pw, ph] = portrait() ? [FH, FW] : [FW, FH]; // 360 x 480 upright, 480 x 360 otherwise
       const c = document.createElement("canvas"); c.width = pw; c.height = ph;
       const cg = c.getContext("2d", { willReadFrequently: true })!;
       flashPhoto(v, v.videoWidth, v.videoHeight, cg, pw, ph, true, lookRef.current); photoBorder(cg, pw, ph, inkRef.current.ink, i);

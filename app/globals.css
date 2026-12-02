@@ -746,10 +746,15 @@ html.pb-locked, html.pb-locked body { overflow: hidden; overscroll-behavior: non
 
 /* phone upright: the viewfinder is exactly the camera's shape, as big as fits; the frame scales with it */
 @media (max-width: 600px) and (orientation: portrait) {
-  .pb-stage { container-type: size; display: grid; place-items: center; }
-  /* the screen itself has the camera's shape; the 8px bezel sits around it */
-  .pb-unit { --ar: 3 / 4; flex: none; aspect-ratio: auto; height: auto; width: min(100cqw, (100cqh - 16px) * (var(--ar)) + 16px); }
-  .pb-live { aspect-ratio: var(--ar); height: auto; }
+  /* like the iPhone camera: a big 3:4 portrait viewfinder with the controls right under it,
+     the pair centred in the screen; the viewfinder is as wide as the height left allows */
+  .pb-in { justify-content: center; }
+  .pb-stage { flex: none; container-type: normal; display: flex; justify-content: center; padding: 0 12px; }
+  .pb-unit { flex: none; aspect-ratio: auto; height: auto; padding: 6px;
+    width: min(100vw - 24px, (100dvh - 300px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 3 / 4 + 12px); }
+  .pb-live { aspect-ratio: 3 / 4; height: auto; }
+  .pb-count { inset: 6px; }
+  .pb-panel { margin-top: 10px; }
 }
 /* phone sideways: a compact console, the screen as tall as the phone allows, controls in a slim column */
 @media (orientation: landscape) and (max-height: 500px) {
@@ -770,8 +775,8 @@ html.pb-locked, html.pb-locked body { overflow: hidden; overscroll-behavior: non
   .pb-keys button::before { width: 16px; height: 16px; }
   .pb-shutter { --sz: 52px; }
   .pb-stage { padding: 10px; }
-  .pb-unit { --ar: 16 / 9; padding: 8px; border-radius: 14px; aspect-ratio: auto; height: auto; width: min(100cqw, (100cqh - 16px) * (var(--ar)) + 16px); }
-  .pb-live { aspect-ratio: var(--ar); height: auto; }
+  .pb-unit { padding: 8px; border-radius: 14px; aspect-ratio: auto; height: auto; width: min(100cqw, (100cqh - 16px) * 4 / 3 + 16px); }
+  .pb-live { aspect-ratio: 4 / 3; height: auto; }
   .pb-count { inset: 8px; }
 }
 
