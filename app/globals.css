@@ -340,9 +340,9 @@ body { transition: color 0.3s; }
 .filters button[class*="t-"].on { background: var(--ci); border-color: var(--ci); color: #fff; }
 
 /* keep the flower dead centre: equal columns either side of it */
-.nav { display: grid; grid-template-columns: 1fr auto 1fr; }
-.nav > a:first-child { justify-self: end; }
-.nav > a:last-child { justify-self: start; }
+.nav { display: flex; justify-content: center; align-items: center; }
+.nav > span.nav-flower { display: inline-flex; }
+.nav > span.nav-flower:hover svg { transform: rotate(-180deg) scale(1.15); }
 /* horizontal bars that grow from the left */
 .a-hbar { animation: a-hbar 2.2s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: left center; }
 @keyframes a-hbar { from { transform: scaleX(.45); } to { transform: scaleX(1); } }
