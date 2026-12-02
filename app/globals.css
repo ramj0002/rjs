@@ -756,8 +756,8 @@ html.pb-locked, html.pb-locked body { overflow: hidden; overscroll-behavior: non
   .pb-panel { row-gap: 6px; }
 }
 
-/* the countdown on the screen is printed in the chosen colour, with a paper edge so it reads on any photo */
-.pb-count { color: var(--pb); text-shadow: none; -webkit-text-stroke: .045em #fff; paint-order: stroke fill; filter: drop-shadow(0 .04em .08em rgba(0, 0, 0, .35)); }
+/* the countdown on the screen is printed in the chosen colour */
+.pb-count { color: var(--pb); text-shadow: none; -webkit-text-stroke: 0; filter: drop-shadow(0 .03em .1em rgba(0, 0, 0, .3)); }
 .pb-shotno { background: var(--pb); }
 @media (min-width: 720px) { .pb-ctl-go .pb-lbl { white-space: nowrap; } }
 
