@@ -385,11 +385,13 @@ export default function Photobooth() {
       {showInside && (
         <div className="pb-in" role="dialog" aria-modal="true" aria-label="Inside the photobooth"
           onKeyDown={(e) => e.key === "Escape" && leave()} tabIndex={-1} ref={(el) => { if (el && stage === "inside" && !el.contains(document.activeElement)) el.focus(); }}>
+          <span className="pb-wall" aria-hidden />
           <span className="pb-ink pb-drape pb-drape-l" style={{ ["--m" as string]: "url(/photobooth/drape-ink.webp)" }} />
           <span className="pb-ink pb-drape pb-drape-r" style={{ ["--m" as string]: "url(/photobooth/drape-ink.webp)" }} />
           <div className="pb-top">
             <button className="pb-out" onClick={leave} disabled={shot > 0}><span aria-hidden>←</span> step out</button>
           </div>
+          <div className="pb-console">
           <div className="pb-stage">
             <div className="pb-unit">
               <canvas ref={preview} className="pb-live" aria-label="Your camera, through the booth's lens" />
@@ -425,6 +427,7 @@ export default function Photobooth() {
               <button className="pb-shutter" onClick={start} disabled={shot > 0 || stage !== "inside"} aria-label="Start: take 3 photos" />
               <span className="pb-lbl">{shot > 0 ? "smile!" : "take 3 photos"}</span>
             </div>
+          </div>
           </div>
           {flash && <span className="pb-flash" />}
         </div>
