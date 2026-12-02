@@ -25,7 +25,7 @@ BLUE = (46, 55, 254)
 PAPER = (247, 244, 236)
 rng = np.random.default_rng(11)
 
-W, H = 1200, 1560
+W, H = 1600, 1400
 
 
 # ---------- printing ----------
@@ -211,120 +211,120 @@ def strip(index, scale=1.0):
 
 
 # ---------- the booth ----------
+# the booth is a proper cuboid in oblique projection: every receding edge uses the same
+# vector (DX, -DY), so the roof, front, side and base all meet cleanly
+FX0, FX1, FY0, FY1 = 140, 1250, 210, 1270
+DX, DY = 160, 74
+DOOR = (720, 1196, 430)  # x0, x1, top (rail sits on it)
+CUR_W, CUR_H = 380, 840
+
+
 def booth():
     tone, line = blank(), blank()
     yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
-    FX0, FX1, FY0, FY1 = 170, 800, 250, 1395
-    SX1, LIFT = 975, 58  # side face reaches x=975 and rises 58px (perspective)
+    BX1, BY0, BY1 = FX1 + DX, FY0 - DY, FY1 - DY
 
-    # floor shadow: a soft halftone pool, darker right under the booth
-    sh = np.clip(1 - np.hypot((xx - 600) / 470, (yy - 1418) / 46), 0, 1) ** 1.2 * 0.75
+    # floor shadow, cast back and to the right
+    sh = np.clip(1 - np.hypot((xx - (FX0 + FX1) / 2 - 70) / 760, (yy - FY1 - 6) / 42), 0, 1) ** 1.2 * 0.7
     tone = np.maximum(tone, sh)
 
-    # side face: darker, deepening toward the back and the bottom
-    side = mask_poly([(FX1 - 6, FY0 + 6), (SX1, FY0 - LIFT + 18), (SX1, FY1 - LIFT), (FX1 - 6, FY1)], round_=7)
-    sd = 0.42 + 0.22 * ((xx - FX1) / (SX1 - FX1)) + 0.14 * ((yy - FY0) / (FY1 - FY0))
-    tone = put(tone, side, np.clip(sd, 0, 0.86))
-    # side panel seams and a vent
-    for sx in (865, 925):
-        line = np.maximum(line, lines([[(sx, FY0 - (sx - FX1) * LIFT / (SX1 - FX1) + 40), (sx, FY1 - (sx - FX1) * LIFT / (SX1 - FX1) - 40)]], 4))
-    # lid
-    lid = mask_poly([(FX0 + 30, FY0 + 2), (FX0 + 110, FY0 - LIFT + 4), (SX1 - 22, FY0 - LIFT + 4), (SX1, FY0 - LIFT + 22), (FX1, FY0 + 2)], round_=10)
-    tone = put(tone, lid, 0.2 + 0.12 * ((xx - FX0) / (SX1 - FX0)))
-    # front face, lightly shaded: brighter top-left, deeper toward the floor; the rounded
-    # corner into the side face rolls darker
-    front = mask_rrect(FX0, FY0, FX1, FY1, 46)
-    fd = 0.05 + 0.13 * ((yy - FY0) / (FY1 - FY0)) + 0.05 * (1 - (xx - FX0) / (FX1 - FX0))
-    fd += np.clip((xx - (FX1 - 46)) / 46, 0, 1) ** 2 * 0.32
-    fd += np.clip(((FX0 + 40) - xx) / 40, 0, 1) ** 2 * 0.18
+    # side face: a parallelogram, darker toward the back and the floor
+    side = mask_poly([(FX1 - 2, FY0 + 2), (BX1, BY0 + 2), (BX1, BY1), (FX1 - 2, FY1)], round_=3)
+    f = np.clip((xx - FX1) / DX, 0, 1)
+    tone = put(tone, side, np.clip(0.46 + 0.2 * f + 0.12 * ((yy - FY0) / (FY1 - FY0)), 0, 0.85))
+    for k in (0.36, 0.7):  # panel seams, on the same receding vector
+        x = FX1 + k * DX
+        line = np.maximum(line, lines([[(x, FY0 - k * DY + 34), (x, FY1 - k * DY - 50)]], 3))
+    # roof: parallelogram on top
+    roof = mask_poly([(FX0 + 2, FY0), (FX0 + DX, BY0), (BX1, BY0), (FX1, FY0)], round_=3)
+    tone = put(tone, roof, 0.2 + 0.1 * np.clip((xx - FX0) / (BX1 - FX0), 0, 1))
+    # front face, softly rounded; lighter at the top left, deeper toward the floor
+    front = mask_rrect(FX0, FY0, FX1, FY1, 22)
+    fd = 0.05 + 0.12 * ((yy - FY0) / (FY1 - FY0)) + 0.04 * (1 - (xx - FX0) / (FX1 - FX0))
+    fd += np.clip((xx - (FX1 - 26)) / 26, 0, 1) ** 2 * 0.25  # the rounded edge rolls into the side
     tone = put(tone, front, fd)
     # sign band across the top, solid ink with the name knocked out
-    sign = mask_rrect(FX0 + 28, FY0 + 30, FX1 - 28, FY0 + 148, 18)
+    sign = mask_rrect(FX0 + 34, FY0 + 30, FX1 - 34, FY0 + 150, 16)
     tone = put(tone, sign, 0.93)
-    name = text_mask("PHOTOBOOTH", 96, (FX0 + FX1) / 2, FY0 + 92, spacing=6)
-    tone = put(tone, name, 0.0)
-    # base plinth
-    plinth = mask_rrect(FX0 - 8, FY1 - 36, FX1 + 6, FY1 + 10, 10)
+    tone = put(tone, text_mask("PHOTOBOOTH", 104, (FX0 + FX1) / 2, FY0 + 92, spacing=14), 0.0)
+    # base: a plinth across the front and the side, following the same edges
+    plinth = mask_rrect(FX0 - 8, FY1 - 40, FX1 + 2, FY1 + 10, 8)
     tone = put(tone, plinth, 0.72)
-    plinth_s = mask_poly([(FX1, FY1 - 36), (SX1 + 6, FY1 - LIFT - 36), (SX1 + 6, FY1 - LIFT + 10), (FX1, FY1 + 10)], round_=3)
+    plinth_s = mask_poly([(FX1, FY1 - 40), (BX1 + 6, BY1 - 40), (BX1 + 6, BY1 + 10), (FX1, FY1 + 10)], round_=2)
     tone = put(tone, plinth_s, 0.86)
 
-    # doorway: recessed, dark inside, rail exactly on its top edge
-    DX0, DX1, DY0 = 505, 772, 470
-    door = mask_rrect(DX0, DY0, DX1, FY1 - 36, 6)
-    inside = 0.9 - 0.25 * ((yy - DY0) / (FY1 - DY0)) - 0.12 * ((xx - DX0) / (DX1 - DX0))
+    # doorway: wide enough to walk into, dark inside, rail exactly on its top edge
+    DX0, DX1, DY0 = DOOR
+    DB = FY1 - 40
+    door = mask_rrect(DX0, DY0, DX1, DB, 6)
+    inside = 0.88 - 0.22 * ((yy - DY0) / (DB - DY0)) - 0.1 * ((xx - DX0) / (DX1 - DX0))
     tone = put(tone, door, np.clip(inside, 0, 1))
-    floor = mask_poly([(DX0, 1300), (DX1, 1300), (DX1, FY1 - 36), (DX0, FY1 - 36)])
+    floor = mask_poly([(DX0, DB - 70), (DX1, DB - 70), (DX1, DB), (DX0, DB)])
     tone = put(tone, floor * door, 0.5)
-    # stool: a light seat and post against the dark booth interior
-    seat_top = mask_ellipse(588, 1128, 64, 17)
-    seat_side = mask_rrect(524, 1128, 652, 1150, 8)
-    post = mask_rrect(580, 1150, 596, 1300, 4)
-    base = mask_ellipse(588, 1304, 44, 10)
+    # back wall seam and a hint of the camera unit inside
+    tone = put(tone, mask_rrect(DX0 + 40, DY0 + 90, DX0 + 300, DY0 + 300, 10) * door, 0.62)
+    # stool
+    SX = DX0 + 170
+    seat_top = mask_ellipse(SX, DB - 205, 74, 19)
+    seat_side = mask_rrect(SX - 74, DB - 205, SX + 74, DB - 180, 9)
+    post = mask_rrect(SX - 9, DB - 180, SX + 9, DB - 12, 4)
+    base = mask_ellipse(SX, DB - 8, 50, 11)
     tone = put(tone, seat_side, 0.42)
     tone = put(tone, seat_top, 0.12)
-    tone = put(tone, post, 0.3 + 0.1 * ((xx - 580) / 16))
+    tone = put(tone, post, 0.3 + 0.1 * ((xx - SX + 9) / 18))
     tone = put(tone, base, 0.28)
     line = np.maximum(line, edge(np.maximum(seat_top, seat_side), 4))
-    # rail
-    rail = mask_rrect(DX0 - 10, DY0 - 9, DX1 + 10, DY0 + 7, 7)
+    rail = mask_rrect(DX0 - 12, DY0 - 10, DX1 + 12, DY0 + 7, 7)
     tone = put(tone, rail, 0.98)
 
-    # display window with sample strips, recessed
-    WX0, WY0, WX1, WY1 = 212, 462, 468, 958
+    # display window with the sample strips, recessed
+    WX0, WY0, WX1, WY1 = 196, 410, 650, 730
     win_o = mask_rrect(WX0 - 14, WY0 - 14, WX1 + 14, WY1 + 14, 14)
     tone = put(tone, win_o, 0.3)
     win = mask_rrect(WX0, WY0, WX1, WY1, 8)
     inset = 0.06 + np.clip((WY0 + 34 - yy) / 34, 0, 1) * 0.42 + np.clip((WX0 + 26 - xx) / 26, 0, 1) * 0.3
     tone = put(tone, win, inset)
     line = np.maximum(line, edge(win_o, 5))
-
     # instruction plate
-    plate = mask_rrect(254, 990, 426, 1046, 8)
+    plate = mask_rrect(316, 774, 530, 834, 8)
     tone = put(tone, plate, 0.16)
-    tone = put(tone, text_mask("3 PHOTOS · 1 STRIP", 26, 340, 1019, spacing=2), 0.95)
-
-    # dispensing slot: a bezel, a deep slot, a lit lip under it
-    SLX0, SLX1, SLY = 262, 418, 1118
-    bez = mask_rrect(SLX0 - 18, SLY - 26, SLX1 + 18, SLY + 24, 16)
+    tone = put(tone, text_mask("3 PHOTOS · 1 STRIP", 28, 423, 805, spacing=2), 0.95)
+    # dispensing slot
+    SLX0, SLX1, SLY = 330, 516, 888
+    bez = mask_rrect(SLX0 - 20, SLY - 28, SLX1 + 20, SLY + 26, 16)
     tone = put(tone, bez, 0.32)
-    slot = mask_rrect(SLX0, SLY - 7, SLX1, SLY + 7, 6)
-    tone = put(tone, slot, 1.0)
-    lip = mask_rrect(SLX0 - 6, SLY + 9, SLX1 + 6, SLY + 16, 4)
-    tone = put(tone, lip, 0.08)
+    tone = put(tone, mask_rrect(SLX0, SLY - 7, SLX1, SLY + 7, 6), 1.0)
+    tone = put(tone, mask_rrect(SLX0 - 6, SLY + 9, SLX1 + 6, SLY + 16, 4), 0.08)
     line = np.maximum(line, edge(bez, 4))
 
-    # silhouettes, printed as the second (line) pass
+    # silhouettes, the second (line) pass
     line = np.maximum(line, edge(front, 6))
-    line = np.maximum(line, edge(np.maximum(side, lid), 6))
+    line = np.maximum(line, edge(np.maximum(side, roof), 6))
+    line = np.maximum(line, lines([[(FX1, FY0), (BX1, BY0)], [(BX1, BY0), (BX1, BY1)]], 5))
     line = np.maximum(line, edge(door, 6))
     line = np.maximum(line, edge(plinth, 4))
 
-    # print the two passes; the line pass sits a hair off-register
     t_ink = imperfect(halftone(tone, cell=7.5, angle=22, grain=0.045, seed=3), seed=4)
     l_ink = imperfect(line * 0.95, seed=6, strength=0.3)
     l_ink = np.roll(np.roll(l_ink, 2, axis=1), 2, axis=0)
     img = to_rgba([t_ink, l_ink])
 
-    # sample strips in the window (already printed, pinned at slight angles)
+    # sample strips in the window, one row, pinned at slight angles
     for k in range(4):
-        s = strip(k, scale=0.17)
-        s = s.convert("RGBA").rotate([-3, 2.5, -1.5, 3.5][k], expand=True, resample=Image.BICUBIC)
-        x = WX0 + 18 + (k % 2) * 118 + (6 if k == 3 else 0)
-        y = WY0 + 16 + (k // 2) * 238
-        img.alpha_composite(s, (int(x), int(y)))
+        st = strip(k, scale=0.17).convert("RGBA").rotate([-3, 2.5, -1.5, 3.5][k], expand=True, resample=Image.BICUBIC)
+        img.alpha_composite(st, (int(WX0 + 14 + k * 110), int(WY0 + 22 + (k % 2) * 8)))
     return img
 
 
 def curtain():
     """The curtain, pushed to the right of the doorway, hanging straight from the rail."""
-    CW, CH = 300, 860  # covers x 480..780, y 462..1322 of the booth
+    CW, CH = CUR_W, CUR_H  # hangs from the rail, right part of the doorway
     yy, xx = np.mgrid[0:CH, 0:CW].astype(np.float32)
     top = 14
     # left edge drifts out a little toward the floor; hem lifts slightly at the left
-    left = 172 - 40 * ((yy / CH) ** 1.6) + 6 * np.sin(yy / 70) + 3 * np.sin(yy / 23)
-    right = 288
-    hem = CH - 18 - 18 * np.clip((180 - xx) / 180, 0, 1) + 5 * np.sin(xx / 17)
+    left = CW * 0.5 - CW * 0.16 * ((yy / CH) ** 1.6) + 6 * np.sin(yy / 70) + 3 * np.sin(yy / 23)
+    right = CW - 14
+    hem = CH - 18 - 18 * np.clip((CW * 0.6 - xx) / (CW * 0.6), 0, 1) + 5 * np.sin(xx / 17)
     m = ((xx > left) & (xx < right) & (yy > top) & (yy < hem)).astype(np.float32)
     m = np.asarray(Image.fromarray((m * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.2)), np.float32) / 255
     # folds: tight gathers at the rail opening into long soft drapes
@@ -343,8 +343,8 @@ def curtain():
     # rings along the rail
     rings = Image.new("L", (CW, CH), 0)
     d = ImageDraw.Draw(rings)
-    for i in range(7):
-        x = 176 + i * 18
+    for i in range(9):
+        x = CW * 0.5 + 4 + i * (CW * 0.46 - 8) / 8
         d.ellipse([x - 7, 0, x + 7, 22], outline=255, width=4)
     ln = np.maximum(ln, np.asarray(rings, np.float32) / 255)
     edge_l = np.clip((m - np.asarray(Image.fromarray((m * 255).astype(np.uint8)).filter(ImageFilter.MinFilter(7)), np.float32) / 255) * 2, 0, 1)

@@ -490,14 +490,14 @@ input[type="range"] { min-height: 28px; cursor: pointer; }
 /* ---------- photobooth: a risograph booth you can walk into ---------- */
 .pb-page { padding-top: 72px; }
 .pb { --pb: #2e37fe; --paper: #fffdf7; position: relative; color: var(--pb); max-width: 1040px; margin: 0 auto; padding: 0 max(4vw, 20px) 40px; text-align: center; overflow: hidden; }
-.pb-booth { position: relative; width: min(100%, 560px); margin: 0 auto; aspect-ratio: 1200 / 1560; }
+.pb-booth { position: relative; width: min(100%, 780px); margin: 0 auto; aspect-ratio: 1600 / 1400; }
 .pb-body { position: absolute; inset: 0; width: 100%; height: 100%; user-select: none; }
-.pb-curtain { position: absolute; left: 40%; top: 29.6%; width: 25%; transform-origin: 50% 0; animation: pb-sway 6.5s ease-in-out infinite alternate; user-select: none; }
+.pb-curtain { position: absolute; left: 51.75%; top: 30.143%; width: 23.75%; transform-origin: 50% 0; animation: pb-sway 6.5s ease-in-out infinite alternate; user-select: none; }
 @keyframes pb-sway { from { transform: skewX(-1deg) scaleX(.995); } to { transform: skewX(1.1deg) scaleX(1.012); } }
-.pb-feed { position: absolute; left: 21.8%; top: 72.1%; width: 13%; height: 19%; overflow: hidden; pointer-events: none; }
+.pb-feed { position: absolute; left: 21.4%; top: 63.6%; width: 10%; height: 22%; overflow: hidden; pointer-events: none; }
 .pb-feed img { display: block; width: 72%; margin: 0 auto; transform-origin: 50% 0; animation: pb-feed 4.5s cubic-bezier(.3,.1,.2,1) .8s both; }
 @keyframes pb-feed { from { transform: translateY(-100%); } 80% { transform: translateY(-38%); } to { transform: translateY(-40%) rotate(1.2deg); } }
-.pb-enter { position: absolute; left: 47.5%; top: 52%; transform: translate(-50%, -50%) rotate(-3deg); font: inherit; font-size: clamp(1rem, 2.4vw, 1.2rem); font-style: italic; color: var(--pb);
+.pb-enter { position: absolute; left: 59.9%; top: 47%; transform: translate(-50%, -50%) rotate(-3deg); font: inherit; font-size: clamp(1rem, 2.4vw, 1.2rem); font-style: italic; color: var(--pb);
   background: var(--paper); border: 2px solid var(--pb); border-radius: 3px; padding: 8px 16px 9px; cursor: pointer;
   background-image: radial-gradient(circle, color-mix(in srgb, var(--pb) 18%, transparent) .9px, transparent 1.3px); background-size: 5px 5px;
   animation: pb-in .9s cubic-bezier(.3,1.5,.5,1) .5s both; transition: transform .2s; }
@@ -507,7 +507,7 @@ input[type="range"] { min-height: 28px; cursor: pointer; }
 /* walking in: the curtain draws back, then we move forward into the doorway */
 .pb-entering .pb-curtain { animation: pb-draw .7s cubic-bezier(.5,0,.3,1) forwards; transform-origin: 100% 0; }
 @keyframes pb-draw { to { transform: translateX(10%) scaleX(.42); } }
-.pb-entering .pb-booth { animation: pb-walk 1.5s cubic-bezier(.6,0,.35,1) forwards; transform-origin: 53% 56%; }
+.pb-entering .pb-booth { animation: pb-walk 1.5s cubic-bezier(.6,0,.35,1) forwards; transform-origin: 60% 60%; }
 @keyframes pb-walk { 0%, 35% { transform: none; opacity: 1; } 100% { transform: scale(4.5); opacity: 0; } }
 .pb-entering .pb-in { animation: pb-arrive 1.5s cubic-bezier(.4,0,.2,1) forwards; }
 @keyframes pb-arrive { 0%, 55% { opacity: 0; transform: scale(1.12); } 100% { opacity: 1; transform: none; } }

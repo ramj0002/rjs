@@ -153,8 +153,8 @@ function makeStrip(frames: HTMLCanvasElement[], ink: string) {
 
 type Stage = "outside" | "entering" | "inside" | "leaving" | "printing";
 
-// positions on the riso artwork (booth.png is 1200 x 1560, inside.jpg is 1600 x 1000)
-const SLOT = { x: 340 / 1200, y: 1121 / 1560 };
+// the dispensing slot on the riso artwork (booth.webp is 1600 x 1400)
+const SLOT = { x: 423 / 1600, y: 895 / 1400 };
 
 export default function Photobooth() {
   const [stage, setStage] = useState<Stage>("outside");
@@ -252,7 +252,7 @@ export default function Photobooth() {
     if (!box || !btn) return;
     const r = box.getBoundingClientRect(), b = btn.getBoundingClientRect();
     if (!b.width) return;
-    setEj({ dx: r.left + SLOT.x * r.width - (b.left + b.width / 2), dy: r.top + SLOT.y * r.height - b.top, s: ((120 / 1200) * r.width) / b.width });
+    setEj({ dx: r.left + SLOT.x * r.width - (b.left + b.width / 2), dy: r.top + SLOT.y * r.height - b.top, s: ((112 / 1600) * r.width) / b.width });
     window.setTimeout(() => { setEjecting(false); setEj(null); }, 3300);
   };
 
