@@ -664,9 +664,10 @@ html.pb-locked, html.pb-locked body { overflow: hidden; overscroll-behavior: non
 /* phone: no curtains, the camera fills the screen, one clean plate holds every control */
 @media (max-width: 600px) and (orientation: portrait) {
   .pb-drape { display: none; }
-  .pb-top { padding: 6px 16px 8px; }
+  .pb-in { padding-top: max(10px, env(safe-area-inset-top)); }
+  .pb-top { order: 3; padding: 8px 16px calc(8px + env(safe-area-inset-bottom)); background: #fff; }
   .pb-stage { padding: 0 12px; }
-  .pb-panel { margin: 8px 12px 0; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: #fff; border-radius: 18px 18px 0 0;
+  .pb-panel { order: 2; margin: 8px 12px 0; padding: 10px 12px; background: #fff; border-radius: 18px;
     box-shadow: 0 0 0 1.5px var(--pb), 0 -6px 18px -12px color-mix(in srgb, var(--pb) 60%, transparent); grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; }
   .pb-panel::before, .pb-panel::after { display: none; }
   .pb-keys { grid-template-columns: repeat(6, minmax(26px, 32px)); }
@@ -692,9 +693,9 @@ html.pb-locked, html.pb-locked body { overflow: hidden; overscroll-behavior: non
   .pb-wall::before { left: 0; clip-path: polygon(0 0, 100% 7%, 100% 93%, 0 100%); }
   .pb-wall::after { right: 0; clip-path: polygon(0 7%, 100% 0, 100% 100%, 0 93%); }
   .pb-drape { width: clamp(90px, 13vw, 240px); z-index: 1; }
-  .pb-top { position: absolute; top: max(16px, env(safe-area-inset-top)); left: calc(clamp(90px, 13vw, 240px) + 18px); z-index: 2; height: auto; padding: 0; }
+  .pb-top { position: absolute; top: auto; bottom: max(16px, env(safe-area-inset-bottom)); left: calc(clamp(90px, 13vw, 240px) + 18px); z-index: 2; height: auto; padding: 0; }
   /* the console: a single moulded housing holding the controls and the camera screen */
-  .pb-console { display: grid; position: absolute; z-index: 0; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  .pb-console { display: grid; position: absolute; z-index: 0; left: 50%; top: calc(50% - 22px); transform: translate(-50%, -50%);
     width: min(calc(100vw - 2 * clamp(90px, 13vw, 240px) + 40px), 1280px); height: min(calc(100dvh - 110px), 760px);
     grid-template-columns: minmax(230px, 0.32fr) 1fr; grid-template-areas: "panel screen";
     border-radius: 30px; background: #fff; overflow: hidden;
@@ -733,7 +734,7 @@ html.pb-locked, html.pb-locked body { overflow: hidden; overscroll-behavior: non
   .pb-looks { grid-template-columns: repeat(6, auto); }
   .pb-drape { width: clamp(60px, 9vw, 120px); }
   .pb-console { width: calc(100vw - 2 * clamp(60px, 9vw, 120px) + 30px); }
-  .pb-top { left: calc(clamp(60px, 9vw, 120px) + 16px); }
+  .pb-top { left: calc(clamp(60px, 9vw, 120px) + 16px); bottom: max(14px, env(safe-area-inset-bottom)); }
 }
 /* laptop-height screens: the film slides go to three across so nothing gets clipped */
 @media (min-width: 720px) and (orientation: landscape) and (max-height: 760px) {
