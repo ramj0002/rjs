@@ -293,33 +293,37 @@ export default function Photobooth() {
           <img className="pb-drape pb-drape-l" src="/photobooth/drape.webp" alt="" draggable={false} />
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img className="pb-drape pb-drape-r" src="/photobooth/drape.webp" alt="" draggable={false} />
-          <div className="pb-unit">
-            <canvas ref={preview} className="pb-live" aria-label="Your camera, through the booth's lens" />
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img className="pb-unit-img" src="/photobooth/unit.webp" alt="" draggable={false} />
-            <video ref={video} playsInline muted className="pb-video" />
-            <div className="pb-panel">
-              <div className="pb-ctl pb-ctl-ink">
-                <span className="pb-lbl" id="pb-ink-lbl">Frame colour</span>
-                <div className="pb-keys" role="radiogroup" aria-labelledby="pb-ink-lbl">
-                  {INKS.map((k) => (
-                    <button key={k.name} role="radio" aria-checked={ink.name === k.name} aria-label={k.name} title={k.name} style={{ ["--k" as string]: k.ink }} onClick={() => setInk(k)} disabled={shot > 0} />
-                  ))}
-                </div>
-                <span className="pb-val">{ink.name}</span>
-              </div>
-              <div className="pb-ctl pb-ctl-go">
-                <button className="pb-shutter" onClick={start} disabled={shot > 0 || stage !== "inside"} aria-label="Start: take 3 photos" />
-                <span className="pb-lbl">{shot > 0 ? "Smile" : "Press to start"}</span>
-              </div>
-              <div className="pb-ctl pb-ctl-timer">
-                <span className="pb-lbl">Countdown</span>
-                <span className="pb-timer" aria-live="assertive">{count !== null ? count : "–"}</span>
-                <span className="pb-val">{shot > 0 ? `photo ${shot} of ${SHOTS}` : `${SHOTS} photos`}</span>
-              </div>
+          <div className="pb-top">
+            <button className="pb-out" onClick={leave} disabled={shot > 0}><span aria-hidden>←</span> Step out</button>
+          </div>
+          <div className="pb-stage">
+            <div className="pb-unit">
+              <canvas ref={preview} className="pb-live" aria-label="Your camera, through the booth's lens" />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img className="pb-unit-img" src="/photobooth/unit.webp" alt="" draggable={false} />
+              <video ref={video} playsInline muted className="pb-video" />
             </div>
           </div>
-          <button className="pb-out" onClick={leave} disabled={shot > 0}><span aria-hidden>←</span> Step out</button>
+          <div className="pb-panel">
+            <div className="pb-ctl pb-ctl-ink">
+              <span className="pb-lbl" id="pb-ink-lbl">Frame colour</span>
+              <div className="pb-keys" role="radiogroup" aria-labelledby="pb-ink-lbl">
+                {INKS.map((k) => (
+                  <button key={k.name} role="radio" aria-checked={ink.name === k.name} aria-label={k.name} title={k.name} style={{ ["--k" as string]: k.ink }} onClick={() => setInk(k)} disabled={shot > 0} />
+                ))}
+              </div>
+              <span className="pb-val">{ink.name}</span>
+            </div>
+            <div className="pb-ctl pb-ctl-go">
+              <button className="pb-shutter" onClick={start} disabled={shot > 0 || stage !== "inside"} aria-label="Start: take 3 photos" />
+              <span className="pb-lbl">{shot > 0 ? "Smile" : "Press to start"}</span>
+            </div>
+            <div className="pb-ctl pb-ctl-timer">
+              <span className="pb-lbl">Countdown</span>
+              <span className="pb-timer" aria-live="assertive">{count !== null ? count : "–"}</span>
+              <span className="pb-val">{shot > 0 ? `photo ${shot} of ${SHOTS}` : `${SHOTS} photos`}</span>
+            </div>
+          </div>
           {flash && <span className="pb-flash" />}
         </div>
       )}
