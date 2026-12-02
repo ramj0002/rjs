@@ -744,6 +744,23 @@ html.pb-locked, html.pb-locked body { overflow: hidden; overscroll-behavior: non
   .pb-panel { padding: 18px 16px; }
 }
 
+/* bigger words on the controls */
+.pb-out { font-size: 22px; min-height: 50px; padding: 0 22px 2px 18px; border-radius: 16px; }
+.pb-lbl, .pb-ctl-go .pb-lbl { font-size: 24px; }
+@media (min-width: 720px) and (orientation: landscape) and (max-height: 760px) { .pb-lbl, .pb-ctl-go .pb-lbl { font-size: 21px; } }
+@media (max-width: 600px) and (orientation: portrait) {
+  .pb-out { font-size: 19px; min-height: 44px; }
+  .pb-ctl-look .pb-lbl { display: block; }
+  .pb-lbl, .pb-ctl-ink .pb-lbl { font-size: 18px; }
+  .pb-ctl-go .pb-lbl { font-size: 15px; }
+  .pb-panel { row-gap: 6px; }
+}
+
+/* the countdown on the screen is printed in the chosen colour, with a paper edge so it reads on any photo */
+.pb-count { color: var(--pb); text-shadow: none; -webkit-text-stroke: .045em #fff; paint-order: stroke fill; filter: drop-shadow(0 .04em .08em rgba(0, 0, 0, .35)); }
+.pb-shotno { background: var(--pb); }
+@media (min-width: 720px) { .pb-ctl-go .pb-lbl { white-space: nowrap; } }
+
 /* the shutter: a knurled steel collar around a matte inked plunger */
 .pb-shutter { background: repeating-conic-gradient(from 0deg, #dfe1ec 0 4deg, #b7bacb 4deg 8deg); box-shadow: 0 0 0 1px color-mix(in srgb, var(--pb) 60%, #000), 0 0 0 4px #eceef6, 0 0 0 5px color-mix(in srgb, var(--pb) 35%, transparent), 0 3px 5px rgba(10, 14, 60, .3); }
 .pb-shutter::after { inset: 14%; background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--pb) 88%, #fff) 0, var(--pb) 60%, color-mix(in srgb, var(--pb) 80%, #000) 100%);
