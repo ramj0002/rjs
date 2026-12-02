@@ -7,7 +7,9 @@ line pass, the way a two-pass riso print looks. Outputs (into public/photobooth/
   booth.webp   the booth body, sample strips in the display window, stool inside
   curtain.webp the curtain, on its own so the page can sway it gently
   strip.webp   a sample photo strip, for the one emerging from the dispensing slot
-  inside.webp  the view from the stool: lens, viewfinder, control panel, curtains
+  room.webp    the inside of the booth, from the stool (fills the screen)
+  drape.webp   a side curtain, gathered at the screen edge (mirrored for the other side)
+  unit.webp    the camera housing and control panel; controls are added in HTML
 
 Sample photos are frames from Ram's own Walk the Future (XYR) runway film.
 Run:  python3 scripts/booth/make_booth.py <dir with full_*.jpg frames>
@@ -358,81 +360,126 @@ def curtain():
     return Image.fromarray(np.dstack([np.clip(rgb / np.maximum(A[..., None], 1e-3), 0, 255), A * 255]).astype(np.uint8), "RGBA")
 
 
-def interior():
-    """First person, sitting inside: the camera housing and viewfinder ahead, a control panel
-    below it, side walls in perspective and the curtains hanging at both edges."""
-    IW, IH = 1600, 1000
-    yy, xx = np.mgrid[0:IH, 0:IW].astype(np.float32)
-    sz = (IW, IH)
-    tone = np.zeros((IH, IW), np.float32)
-    line = np.zeros((IH, IW), np.float32)
-    # back wall, lit from the flash above: lighter in the middle, darker at the edges
-    tone += 0.1 + 0.18 * (np.abs(xx - IW / 2) / (IW / 2)) ** 1.5 + 0.12 * (yy / IH)
-    # side walls in perspective
-    lw = mask_poly([(0, 0), (250, 86), (250, 990), (0, IH)], size=sz)
-    rw = mask_poly([(IW, 0), (IW - 250, 86), (IW - 250, 990), (IW, IH)], size=sz)
-    tone = put(tone, lw, 0.45 + 0.2 * (1 - xx / 250))
-    tone = put(tone, rw, 0.45 + 0.2 * (1 - (IW - xx) / 250))
-    # ceiling
-    ceil = mask_poly([(0, 0), (IW, 0), (IW - 250, 86), (250, 86)], size=sz)
-    tone = put(tone, ceil, 0.62 - 0.2 * (yy / 86))
-    # back wall seams
-    for sx in (430, 1170):
-        line = np.maximum(line, lines([[(sx, 96), (sx, 650)]], 3, size=sz))
-    # camera housing with the recessed viewfinder (4:3, x 530..1070, y 150..555)
-    house = mask_rrect(468, 112, 1132, 618, 30, size=sz)
-    tone = put(tone, house, 0.55 + 0.15 * ((yy - 112) / 506))
-    bevel = mask_rrect(510, 132, 1090, 575, 18, size=sz)
-    tone = put(tone, bevel, 0.82)
-    vf = mask_rrect(530, 150, 1070, 555, 10, size=sz)
-    tone = put(tone, vf, 1.0)
-    line = np.maximum(line, edge(house, 5))
-    # flash bar above the housing
-    fl = mask_rrect(620, 96, 980, 118, 8, size=sz)
-    tone = put(tone, fl, 0.04)
-    for k in range(12):
-        x = 640 + k * 28
-        line = np.maximum(line, lines([[(x, 100), (x + 10, 114)]], 2, size=sz))
-    tone = put(tone, text_mask("LOOK INTO THE LENS", 22, 800, 594, size=sz, spacing=3), 0.05)
-    # control panel: a slanted shelf, then its front lip
-    top = mask_poly([(330, 680), (1270, 680), (1350, 920), (250, 920)], round_=4, size=sz)
-    tone = put(tone, top, 0.2 + 0.18 * ((yy - 680) / 240))
-    lip = mask_poly([(250, 920), (1350, 920), (1352, 1000), (248, 1000)], size=sz)
-    tone = put(tone, lip, 0.7)
-    line = np.maximum(line, edge(np.maximum(top, lip), 5))
-    # wells for the ink buttons, the shutter and the timer window
-    for i in range(6):
-        cx = 418 + i * 64
-        well = mask_ellipse(cx, 812, 27, 22, size=sz)
-        tone = put(tone, well, 0.62)
-    tone = put(tone, text_mask("FRAME INK", 22, 578, 754, size=sz, spacing=3), 0.92)
-    sw_ = mask_ellipse(860, 810, 78, 62, size=sz)
-    tone = put(tone, sw_, 0.7)
-    tone = put(tone, text_mask("PRESS", 22, 860, 896, size=sz, spacing=4), 0.92)
-    tm = mask_rrect(1080, 762, 1236, 858, 10, size=sz)
-    tone = put(tone, tm, 0.3)
-    tw = mask_rrect(1094, 774, 1222, 846, 6, size=sz)
-    tone = put(tone, tw, 1.0)
-    tone = put(tone, text_mask("TIMER", 22, 1158, 742, size=sz, spacing=4), 0.92)
-    line = np.maximum(line, edge(tm, 4))
-    # curtains at both edges, closest to us: darkest, with soft folds
-    for side in (0, 1):
-        cw = 230
-        x_in = xx if side == 0 else IW - xx
-        edge_x = cw - 18 * np.sin(yy / 90) - 30 * (yy / IH) ** 2
-        m = (x_in < edge_x).astype(np.float32)
-        m = np.asarray(Image.fromarray((m * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.2)), np.float32) / 255
-        rel = x_in / cw
-        ph = rel * 2 * math.pi * 4.2 + 0.8 * np.sin(rel * 6 + yy / 150) + 0.3 * np.sin(yy / 47)
-        D = 0.35 + 0.42 * (0.5 + 0.5 * np.cos(ph)) ** 1.4 + 0.15 * np.clip(1 - (edge_x - x_in) / 50, 0, 1)
-        tone = put(tone, m, D)
-        line = np.maximum(line, np.clip((np.cos(ph) - 0.9) / 0.1, 0, 1) * m)
-        line = np.maximum(line, edge(m, 5))
-    rail = mask_rrect(0, 0, IW, 16, 4, size=sz)
-    tone = put(tone, rail, 0.95)
-    t_ink = imperfect(halftone(np.clip(tone, 0, 1), cell=8, angle=22, grain=0.045, seed=21), seed=22)
-    l_ink = imperfect(np.roll(np.roll(line * 0.95, 2, axis=1), 2, axis=0), seed=23, strength=0.3)
+def room():
+    """The booth seen from the stool: one-point perspective, vanishing point at eye level in the
+    middle. Back wall, two side walls, ceiling and floor meet at clean corners. Light halftone."""
+    RW, RH = 1920, 1200
+    sz = (RW, RH)
+    yy, xx = np.mgrid[0:RH, 0:RW].astype(np.float32)
+    BX0, BX1, BY0, BY1 = 330, 1590, 150, 1050  # back wall
+    tone = np.zeros((RH, RW), np.float32)
+    line = np.zeros((RH, RW), np.float32)
+    # back wall: lit by the flash, brightest just above the middle
+    lit = np.clip(1 - np.hypot((xx - 960) / 900, (yy - 520) / 640), 0, 1)
+    tone += 0.2 - 0.12 * lit
+    ceil = mask_poly([(0, 0), (RW, 0), (BX1, BY0), (BX0, BY0)], size=sz)
+    tone = put(tone, ceil, 0.26 - 0.08 * (yy / BY0))
+    lw = mask_poly([(0, 0), (BX0, BY0), (BX0, BY1), (0, RH)], size=sz)
+    rw = mask_poly([(RW, 0), (BX1, BY0), (BX1, BY1), (RW, RH)], size=sz)
+    tone = put(tone, lw, 0.2 + 0.1 * (1 - xx / BX0))
+    tone = put(tone, rw, 0.2 + 0.1 * (1 - (RW - xx) / (RW - BX1)))
+    floor = mask_poly([(0, RH), (BX0, BY1), (BX1, BY1), (RW, RH)], size=sz)
+    tone = put(tone, floor, 0.3 + 0.08 * ((yy - BY1) / (RH - BY1)))
+    # corners as fine printed lines
+    for (x1, y1, x2, y2) in ((0, 0, BX0, BY0), (RW, 0, BX1, BY0), (0, RH, BX0, BY1), (RW, RH, BX1, BY1),
+                             (BX0, BY0, BX1, BY0), (BX0, BY1, BX1, BY1), (BX0, BY0, BX0, BY1), (BX1, BY0, BX1, BY1)):
+        line = np.maximum(line, lines([[(x1, y1), (x2, y2)]], 3, size=sz))
+    # a panel seam on each side wall, following the perspective
+    for f in (0.45,):
+        xl = BX0 * f
+        line = np.maximum(line, lines([[(xl, BY0 * f), (xl, RH - (RH - BY1) * f)]], 2, size=sz))
+        xr = RW - (RW - BX1) * f
+        line = np.maximum(line, lines([[(xr, BY0 * f), (xr, RH - (RH - BY1) * f)]], 2, size=sz))
+    t_ink = imperfect(halftone(np.clip(tone, 0, 1), cell=11, angle=22, grain=0.035, seed=31), seed=32, strength=0.18)
+    l_ink = imperfect(np.roll(line * 0.7, 2, axis=1), seed=33, strength=0.25)
     return to_rgba([t_ink, l_ink], paper=(255, 255, 255))
+
+
+def side_curtain():
+    """A tall curtain gathered at the left edge of the screen (mirrored for the right)."""
+    CW, CH = 560, 1800
+    yy, xx = np.mgrid[0:CH, 0:CW].astype(np.float32)
+    top = 34
+    right = 430 + 40 * (yy / CH) ** 1.5 + 14 * np.sin(yy / 160) + 5 * np.sin(yy / 47)
+    m = ((xx < right) & (yy > top)).astype(np.float32)
+    m = np.asarray(Image.fromarray((m * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.4)), np.float32) / 255
+    rel = xx / np.maximum(1, right)
+    period = 0.15 + 0.05 * (yy / CH)
+    ph = rel / period * 2 * math.pi + 0.9 * np.sin(rel * 6.1 + yy / 260) + 0.35 * np.sin(rel * 15 + yy / 90) + 0.2 * np.sin(yy / 53)
+    amp = 0.75 + 0.25 * np.sin(rel * 4 + yy / 300)
+    fold = 0.5 + 0.5 * np.cos(ph)
+    D = (0.18 + 0.46 * amp * fold ** 1.5 + 0.12 * np.clip(1 - (right - xx) / 70, 0, 1)) * m
+    valley = np.clip((np.cos(ph) - 0.9) / 0.1, 0, 1) * amp * m * (yy > top + 40)
+    ln = valley * 0.85
+    edge_r = np.clip((m - np.asarray(Image.fromarray((m * 255).astype(np.uint8)).filter(ImageFilter.MinFilter(7)), np.float32) / 255) * 2, 0, 1)
+    ln = np.maximum(ln, edge_r)
+    rail = np.zeros_like(D); rail[8:30, :] = 1
+    rings = Image.new("L", (CW, CH), 0)
+    d = ImageDraw.Draw(rings)
+    for i in range(12):
+        x = 18 + i * 36
+        d.ellipse([x - 9, 6, x + 9, 40], outline=255, width=5)
+    ln = np.maximum(ln, np.asarray(rings, np.float32) / 255)
+    D = np.maximum(D, rail * 0.95)
+    t_ink = imperfect(halftone(D, cell=10, angle=22, grain=0.04, seed=41), seed=42, strength=0.2)
+    l_ink = imperfect(np.roll(ln * 0.85, 2, axis=1), seed=43, strength=0.28)
+    A0 = np.maximum(m, rail)
+    rgba = np.asarray(to_rgba([t_ink, l_ink]), np.float32)
+    a = rgba[..., 3:] / 255
+    rgb = 255 * A0[..., None] * (1 - a) + rgba[..., :3] * a
+    A = np.maximum(A0, a[..., 0])
+    return Image.fromarray(np.dstack([np.clip(rgb / np.maximum(A[..., None], 1e-3), 0, 255), A * 255]).astype(np.uint8), "RGBA")
+
+
+def unit():
+    """The camera housing and control panel facing the stool, at 2x of a 1000 x 960 layout.
+    Controls and labels are added in HTML on top, so this is only the physical body."""
+    UW, UH = 2000, 1920
+    sz = (UW, UH)
+    yy, xx = np.mgrid[0:UH, 0:UW].astype(np.float32)
+    tone = np.zeros((UH, UW), np.float32)
+    line = np.zeros((UH, UW), np.float32)
+    S = 2
+    # housing
+    house = mask_rrect(40 * S, 20 * S, 960 * S, 700 * S, 36 * S, size=sz)
+    tone = put(tone, house, 0.16 + 0.08 * (yy / (700 * S)) + 0.06 * np.clip((xx - 880 * S) / (80 * S), 0, 1))
+    # flash window above the lens: frosted, with a fine grille
+    fl = mask_rrect(330 * S, 40 * S, 670 * S, 78 * S, 10 * S, size=sz)
+    tone = put(tone, fl, 0.03)
+    for k in range(26):
+        x = (344 + k * 12.5) * S
+        line = np.maximum(line, lines([[(x, 46 * S), (x, 72 * S)]], 2, size=sz))
+    line = np.maximum(line, edge(fl, 4))
+    # viewfinder: a deep bezel stepping down to the glass
+    b1 = mask_rrect(112 * S, 96 * S, 888 * S, 688 * S, 26 * S, size=sz)
+    tone = put(tone, b1, 0.3)
+    b2 = mask_rrect(128 * S, 110 * S, 872 * S, 674 * S, 18 * S, size=sz)
+    tone = put(tone, b2, 0.42)
+    glass = mask_rrect(140 * S, 122 * S, 860 * S, 662 * S, 10 * S, size=sz)
+    tone = put(tone, glass, 1.0)
+    line = np.maximum(line, edge(house, 5))
+    line = np.maximum(line, edge(glass, 5))
+    line = np.maximum(line, edge(b1, 3))
+    # control panel: a plate below the housing, its top edge catching the light
+    lipm = mask_rrect(16 * S, 712 * S, 984 * S, 736 * S, 8 * S, size=sz)
+    tone = put(tone, lipm, 0.05)
+    plate = mask_rrect(20 * S, 734 * S, 980 * S, 944 * S, 16 * S, size=sz)
+    tone = put(tone, plate, 0.24 + 0.1 * ((yy - 734 * S) / (210 * S)))
+    line = np.maximum(line, edge(np.maximum(lipm, plate), 5))
+    for (sx, sy) in ((44, 758), (956, 758), (44, 920), (956, 920)):
+        sc = mask_ellipse(sx * S, sy * S, 7 * S, 7 * S, size=sz)
+        tone = put(tone, sc, 0.55)
+        line = np.maximum(line, lines([[((sx - 4) * S, sy * S), ((sx + 4) * S, sy * S)]], 3, size=sz))
+    t_ink = imperfect(halftone(np.clip(tone, 0, 1), cell=10, angle=22, grain=0.035, seed=51), seed=52, strength=0.18)
+    l_ink = imperfect(np.roll(line * 0.8, 2, axis=1), seed=53, strength=0.25)
+    alpha_mask = np.maximum(house, np.maximum(lipm, plate))
+    rgba = np.asarray(to_rgba([t_ink, l_ink]), np.float32)
+    a = rgba[..., 3:] / 255
+    rgb = 255 * alpha_mask[..., None] * (1 - a) + rgba[..., :3] * a
+    A = np.maximum(alpha_mask, a[..., 0])
+    # the glass stays see-through: the camera sits underneath it in the page
+    A = A * (1 - glass)
+    return Image.fromarray(np.dstack([np.clip(rgb / np.maximum(A[..., None], 1e-3), 0, 255), A * 255]).astype(np.uint8), "RGBA")
 
 
 if __name__ == "__main__":
@@ -440,5 +487,7 @@ if __name__ == "__main__":
     booth().save(os.path.join(OUT, "booth.webp"), quality=88, method=6)
     curtain().save(os.path.join(OUT, "curtain.webp"), quality=88, method=6)
     strip(0, scale=0.42).save(os.path.join(OUT, "strip.webp"), quality=88, method=6)
-    interior().save(os.path.join(OUT, "inside.webp"), quality=84, method=6)
+    room().save(os.path.join(OUT, "room.webp"), quality=74, method=6)
+    side_curtain().save(os.path.join(OUT, "drape.webp"), quality=78, method=6)
+    unit().save(os.path.join(OUT, "unit.webp"), quality=80, method=6)
     print("done")

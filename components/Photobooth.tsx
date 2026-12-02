@@ -179,6 +179,12 @@ export default function Photobooth() {
   const reduced = () => typeof window !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   const stop = () => { stream.current?.getTracks().forEach((t) => t.stop()); stream.current = null; };
+  // while inside, the booth is the whole screen: no page scroll behind it
+  useEffect(() => {
+    const inside = stage === "inside" || stage === "entering" || stage === "leaving";
+    document.documentElement.classList.toggle("pb-locked", inside);
+    return () => document.documentElement.classList.remove("pb-locked");
+  }, [stage]);
   useEffect(() => stop, []);
 
   // step inside: ask for the camera while the curtain draws back and we walk in
@@ -279,18 +285,42 @@ export default function Photobooth() {
       )}
 
       {showInside && (
-        <div className="pb-in">
-          <canvas ref={preview} className="pb-live" aria-label="Your camera, through the booth's lens" />
-          <video ref={video} playsInline muted className="pb-video" />
-          {flash && <span className="pb-flash" />}
-          <div className="pb-inks" role="radiogroup" aria-label="Frame ink">
-            {INKS.map((k) => (
-              <button key={k.name} role="radio" aria-checked={ink.name === k.name} aria-label={`${k.name} frame`} style={{ ["--k" as string]: k.ink }} onClick={() => setInk(k)} disabled={shot > 0} />
-            ))}
+        <div className="pb-in" role="dialog" aria-modal="true" aria-label="Inside the photobooth"
+          onKeyDown={(e) => e.key === "Escape" && leave()} tabIndex={-1} ref={(el) => { if (el && stage === "inside" && !el.contains(document.activeElement)) el.focus(); }}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="pb-room" src="/photobooth/room.webp" alt="" draggable={false} />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="pb-drape pb-drape-l" src="/photobooth/drape.webp" alt="" draggable={false} />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="pb-drape pb-drape-r" src="/photobooth/drape.webp" alt="" draggable={false} />
+          <div className="pb-unit">
+            <canvas ref={preview} className="pb-live" aria-label="Your camera, through the booth's lens" />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img className="pb-unit-img" src="/photobooth/unit.webp" alt="" draggable={false} />
+            <video ref={video} playsInline muted className="pb-video" />
+            <div className="pb-panel">
+              <div className="pb-ctl pb-ctl-ink">
+                <span className="pb-lbl" id="pb-ink-lbl">Frame colour</span>
+                <div className="pb-keys" role="radiogroup" aria-labelledby="pb-ink-lbl">
+                  {INKS.map((k) => (
+                    <button key={k.name} role="radio" aria-checked={ink.name === k.name} aria-label={k.name} title={k.name} style={{ ["--k" as string]: k.ink }} onClick={() => setInk(k)} disabled={shot > 0} />
+                  ))}
+                </div>
+                <span className="pb-val">{ink.name}</span>
+              </div>
+              <div className="pb-ctl pb-ctl-go">
+                <button className="pb-shutter" onClick={start} disabled={shot > 0 || stage !== "inside"} aria-label="Start: take 3 photos" />
+                <span className="pb-lbl">{shot > 0 ? "Smile" : "Press to start"}</span>
+              </div>
+              <div className="pb-ctl pb-ctl-timer">
+                <span className="pb-lbl">Countdown</span>
+                <span className="pb-timer" aria-live="assertive">{count !== null ? count : "–"}</span>
+                <span className="pb-val">{shot > 0 ? `photo ${shot} of ${SHOTS}` : `${SHOTS} photos`}</span>
+              </div>
+            </div>
           </div>
-          <button className="pb-shutter" onClick={start} disabled={shot > 0 || stage !== "inside"} aria-label="Take 3 photos" />
-          <span className="pb-timer display" aria-live="assertive">{count !== null ? count : shot > 0 ? `${shot}/${SHOTS}` : "3"}</span>
-          <button className="pb-out" onClick={leave} disabled={shot > 0}>step out</button>
+          <button className="pb-out" onClick={leave} disabled={shot > 0}><span aria-hidden>←</span> Step out</button>
+          {flash && <span className="pb-flash" />}
         </div>
       )}
 
