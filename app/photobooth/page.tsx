@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Photobooth from "@/components/Photobooth";
-import SiteFooter from "@/components/SiteFooter";
 import { og } from "@/lib/meta";
 import { site } from "@/content/site";
 
@@ -10,7 +9,6 @@ export default function Page() {
   return (
     <main className="pb-page">
       <Photobooth />
-      <SiteFooter back />
     </main>
   );
 }
