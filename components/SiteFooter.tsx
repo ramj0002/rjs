@@ -21,23 +21,7 @@ const FRIENDS: { c: string; h: number; rot: number; s: number; bend: [number, nu
 ];
 const LEAF_D = "M0 0 C 12 -14, 30 -14, 40 -22 C 36 0, 16 8, 0 2 Z";
 
-type Dot = [number, number, number, number]; // x, y, r, opacity
-// Halftone field: dots are biggest at the centre and fade out to the petal tips.
-function field(cx: number, cy: number, R: number, step: number, max: number, min = 0.25): Dot[] {
-  const out: Dot[] = [];
-  for (let y = cy - R; y <= cy + R; y += step) {
-    const row = Math.round((y - (cy - R)) / step);
-    for (let x = cx - R + (row % 2 ? step / 2 : 0); x <= cx + R; x += step) {
-      const t = Math.hypot(x - cx, y - cy) / R;
-      if (t > 1) continue;
-      const k = Math.pow(1 - t, 0.7);
-      out.push([+x.toFixed(2), +y.toFixed(2), +(min + (max - min) * k).toFixed(2), +(0.6 + 0.4 * k).toFixed(2)]);
-    }
-  }
-  return out;
-}
-const HEAD = field(60, 60, 50, 3.2, 1.7, 0.55);
-const LEAF = field(22, -6, 22, 3.2, 1.25, 0.3);
+// halftone dot fields: public/garden/head.svg and leaf.svg (scripts/make_garden_dots.py)
 
 function Friend({ f, i }: { f: (typeof FRIENDS)[number]; i: number }) {
   const [hop, setHop] = useState(0);
@@ -67,21 +51,24 @@ function Friend({ f, i }: { f: (typeof FRIENDS)[number]; i: number }) {
             <circle cx="60" cy="60" r="16" />
           </clipPath>
           <clipPath id={`${id}-leaf`}><path d={LEAF_D} /></clipPath>
+          {/* the halftone dots live in two shared, cached files and are used as masks */}
+          <mask id={`${id}-hd`} maskUnits="userSpaceOnUse" x="8" y="8" width="104" height="104"><image href="/garden/head.svg" x="8" y="8" width="104" height="104" /></mask>
+          <mask id={`${id}-ld`} maskUnits="userSpaceOnUse" x="-2" y="-30" width="48" height="48"><image href="/garden/leaf.svg" x="-2" y="-30" width="48" height="48" /></mask>
         </defs>
         <path d={`M${P[0]} C ${P[1]}, ${P[2]}, ${P[3]}`} stroke="#3f9b47" strokeWidth="2.6" strokeDasharray="0 5" fill="none" strokeLinecap="round" opacity=".8" />
         {f.leaves.map(([t, side, size], li) => {
           const [x, y] = at(t);
           return (
             <g key={li} transform={`translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${side * size} ${size}) rotate(${li % 2 ? 8 : -4})`}>
-              <g clipPath={`url(#${id}-leaf)`} fill="#3f9b47">
-                {LEAF.map(([lx, lyy, r, o], k) => <circle key={k} cx={lx} cy={lyy} r={r} opacity={o * 0.85} />)}
+              <g clipPath={`url(#${id}-leaf)`}>
+                <rect x="-2" y="-30" width="48" height="48" fill="#3f9b47" mask={`url(#${id}-ld)`} />
               </g>
             </g>
           );
         })}
         <g className="garden-head" transform={`scale(${f.s})`} style={{ transformOrigin: "60px 60px" }}>
-          <g className="petals" clipPath={`url(#${id}-petals)`} fill={f.c}>
-            {HEAD.map(([x, y, r, o], k) => <circle key={k} cx={x} cy={y} r={r} opacity={o} />)}
+          <g className="petals" clipPath={`url(#${id}-petals)`}>
+            <rect x="8" y="8" width="104" height="104" fill={f.c} mask={`url(#${id}-hd)`} />
           </g>
         </g>
       </svg>
