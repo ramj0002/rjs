@@ -7,6 +7,7 @@ import "@fontsource/noto-serif-gurmukhi/500.css";
 import "./globals.css";
 import Nav from "@/components/Nav";
 import { site } from "@/content/site";
+import { Analytics } from "@vercel/analytics/next";
 
 // viewport-fit=cover lets the photobooth use the whole iPhone screen, under the notch and home bar
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
@@ -25,6 +26,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <Nav />
         {children}
+        <Analytics />
       </body>
     </html>
   );
